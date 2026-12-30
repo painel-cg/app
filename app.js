@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.117';
+const VERSAO='1.118';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1888,7 +1888,23 @@ function anexoTest(){
   });
   return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. <b>Meu documento</b>: a divisão como está configurada. <b>Pela lei</b>: a mesma divisão depois de garantir o mínimo dos herdeiros necessários. Informativo: não faz parte das disposições. As letras são as do item 6; .1 e .2 são a mesma situação com e sem ${esc(tcurto(conj.id))}. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
 }
-const folhaTest=()=>textoTest()+(testValores?anexoTest():'');
+// folha em branco, só com pautas, para o codicilo escrito à mão (o modelo aparece na tela, não no papel)
+const codiFolha=()=>`<div class="codi" aria-label="Folha pautada para o codicilo">${'<i></i>'.repeat(22)}</div>`;
+const codiModelo=()=>`CODICILO
+
+Eu, ${esc(S.test.testador)}, escrevo de próprio punho, em pleno juízo, este codicilo (art. 1.881 do Código Civil).
+
+1. Sobre meu funeral, desejo: ________.
+
+2. Deixo estes objetos pessoais, de pouco valor: ________ para ________.
+
+3. Peço à minha família que respeite o documento que assinei em ___/___/____ sobre a divisão dos meus bens.
+
+${esc(S.test.cidade)}, ___ de ________ de ____.
+
+________________________
+(assinatura)`;
+const folhaTest=()=>textoTest()+(testValores?anexoTest():'')+codiFolha();
 function telaTestFim(){
   if(!S.test?.pessoas)return semTest();
   adequaTest();
@@ -1898,6 +1914,7 @@ function telaTestFim(){
   <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
   <div class="pills seg"><button type="button" data-tval="0" class="${testValores?'':'on'}">Só o texto</button><button type="button" data-tval="1" class="${testValores?'on':''}">Com valores</button></div>
   <div class="card"><label>Terceiro curador (se os indicados faltarem)</label><input id="tter" value="${esc(S.test.terceiro||'')}" placeholder="Nome completo"></div>
+  <div class="card"><b>Trecho escrito à mão (codicilo)</b><div class="m">Copie o texto abaixo na última folha da impressão, que sai só com pautas. Vale para funeral e objetos de pouco valor, sem testemunhas. Não dá força de testamento ao documento digitado. Risque o item que não usar.</div><details><summary>Ver o texto para copiar</summary><p class="codim">${codiModelo()}</p></details></div>
   <div class="card" id="folha">${folhaTest()}</div>`;
   main.querySelectorAll('[data-tval]').forEach(b=>b.onclick=e=>{e.stopPropagation();testValores=b.dataset.tval==='1';telaTestFim()});
   $('#tter').oninput=e=>{S.test.terceiro=e.target.value.trim();$('#folha').innerHTML=folhaTest();gravarTest()};
