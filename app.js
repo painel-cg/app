@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.116';
+const VERSAO='1.117';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1909,14 +1909,29 @@ function telaTestFim(){
 // ---------- despesas mínimas ----------
 // o que é preciso para viver: sugestão pela categoria; a escolha e os valores ajustados ficam na configuração
 let minAno=null, minAvulsos=false;
-const cfgMin=()=>{const m=S.cfg.minimas||{}, a=m.anos?.[anoMin()];return{pct:[10,15],...m,itens:(a||m).itens||{},extras:(a||m).extras||[]}};
+// o primeiro ano vem da planilha; cada ano seguinte é o anterior com o reajuste, salvo o que for digitado nele
+const ANO_MIN=2027;
+const reajMin=a=>S.cfg.minimas?.reaj?.[a]??(a>ANO_MIN+1?reajMin(a-1):5);
+const cfgMin=(a=anoMin())=>{const m=S.cfg.minimas||{}, b={pct:[10,15],...m};
+  if(a>ANO_MIN)return{...b,itens:m.aj?.[a]?.itens||{},extras:extrasMin(a)};
+  const g=m.anos?.[a]||m; return{...b,itens:g.itens||{},extras:g.extras||[]}};
+function extrasMin(a){
+  if(a<=ANO_MIN)return cfgMin(a).extras.map(e=>({n:e.n,val:e.val??e.v,vz:e.vz??12}));
+  const {add=[],del=[],mud={}}=S.cfg.minimas?.aj?.[a]||{}, f=1+reajMin(a)/100;
+  return [...extrasMin(a-1).filter(e=>!del.includes(e.n)&&!add.some(x=>x.n===e.n)).map(e=>({...e,val:r2(e.val*f)})),...add].map(e=>({...e,...mud[e.n]}));
+}
 function essencial(cat,sub){
   if(/manuten|presentes$|^presentes/i.test(sub)&&!/mercado/i.test(sub))return false;
   if(/^(moradia|condom[ií]nio|mercado|impostos)$/i.test(cat))return true;
   return /mercado|farm[aá]cia|consultas|plano de sa|combust|impostos e doc|seguro|transporte p[uú]blico/i.test(sub);
 }
 function despesasAno(ano){
-  const m=new Map(), cfg=cfgMin();
+  if(ano>ANO_MIN){
+    const f=1+reajMin(ano)/100, {itens}=cfgMin(ano);
+    return despesasAno(ano-1).map(d=>{const a=itens[d.k]||{}, autoVal=r2(d.val*f), autoVz=d.vz, val=a.val??autoVal, vz=a.vz??autoVz;
+      return{...d,autoVal,autoVz,val,vz,valor:r2(val*vz/12),auto:r2(d.auto*f),on:a.on??d.on,av:d.av&&!a.on}});
+  }
+  const m=new Map(), cfg=cfgMin(ano);
   for(const x of S.lanc){
     if(x.tipo!=='mov'||x.sal||anoDe(x)!==ano||/^(poupan|reembolso|desconto|sal[aá]rio)/i.test(x.cat||''))continue;
     if(/^(mercado|viagens)$/i.test(x.cat||'')||/manuten|[oó]culos|farm[aá]cia|consultas|imposto de renda/i.test(x.sub||''))continue;
@@ -1929,41 +1944,48 @@ function despesasAno(ano){
   // fora da lista: nomes marcados no arquivo de despesas e abastecimento avulso
   const fora=cfg.ocultar||[];
   return [...m.values()].filter(d=>!fora.some(t=>d.k.includes(t))&&!(/combust/i.test(d.sub)&&d.meses.size<3)).map(d=>{const a=cfg.itens[d.k]||{}, autoVz=d.meses.size, autoVal=r2(d.total/autoVz), vz=a.vz??autoVz, val=a.val??(a.v!=null?r2(a.v*12/vz):autoVal);
-    return{...d,auto:r2(d.total/12),autoVz,autoVal,vz,val,valor:r2(val*vz/12),on:a.on??essencial(d.cat,d.sub)}});
+    return{...d,auto:r2(d.total/12),autoVz,autoVal,vz,val,valor:r2(val*vz/12),on:a.on??essencial(d.cat,d.sub),av:!essencial(d.cat,d.sub)&&d.meses.size<3&&!a.on}});
 }
 async function aplicarMinimas(d){
+  minAno=ANO_MIN;
   const c=cfgMin(), nomes=new Set(d.extras.map(e=>e.n));
   await gravarMin({...c,itens:{...c.itens,...d.itens},extras:[...c.extras.filter(e=>!nomes.has(e.n)),...d.extras],ocultar:d.ocultar,importado:true});
   avisar(`Despesas mínimas de ${anoMin()} atualizadas.`); render();
 }
-const anoMin=()=>anosDados().has(minAno)?minAno:anoPadrao();
+const anosMin=()=>[...new Set([...anosDados(),ANO_MIN,ANO_MIN+1,ANO_MIN+2])].sort();
+const anoMin=()=>anosMin().includes(minAno)?minAno:anoPadrao();
 function minimas(){
   const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>{const val=e.val??e.v, vz=e.vz??12;return{nome:e.n,cat:'Incluídas por você',val,vz,valor:r2(val*vz/12),on:true,extra:i}});
   return{l,extras,dentro:[...l.filter(d=>d.on),...extras],todas:l.reduce((a,d)=>a+d.auto,0)};
 }
 const porCat=l=>Object.entries(l.reduce((o,d)=>((o[d.cat]??=[]).push(d),o),{})).map(([c,it])=>[c,it.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),it.reduce((a,d)=>a+(d.on?d.valor:0),0)]).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
-const notaMin=d=>d.val!==d.autoVal||d.vz!==d.autoVz?`na planilha: ${d.autoVz} × ${nf(d.autoVal)}`:'';
-const pillsMin=()=>anosDados().size>1?`<div class="pills seg rolar">${[...anosDados()].sort().map(a=>`<button type="button" data-minano="${a}" class="${a===anoMin()?'on':''}">${a}</button>`).join('')}</div>`:'';
+const notaMin=d=>d.val!==d.autoVal||d.vz!==d.autoVz?`${anoMin()>ANO_MIN?'com o reajuste':'na planilha'}: ${d.autoVz} × ${nf(d.autoVal)}`:'';
+const pillsMin=()=>`<div class="pills seg rolar">${anosMin().map(a=>`<button type="button" data-minano="${a}" class="${a===anoMin()?'on':''}">${a}</button>`).join('')}</div>`;
 function ligaMin(redesenha){
   main.querySelectorAll('[data-minano]').forEach(b=>b.onclick=e=>{e.stopPropagation();minAno=+b.dataset.minano;redesenha()});
   ligaIrTest();
 }
-function gravarMin(c){const m=S.cfg.minimas||{}, {itens,extras,anos,...geral}=c;
-  S.cfg.minimas={...m,...geral,anos:{...m.anos,[anoMin()]:{itens,extras}}};return gravar([['set','meta/config',S.cfg]])}
+function gravarMin(c){const m=S.cfg.minimas||{}, {itens,extras,anos,aj,...geral}=c, a=anoMin();
+  S.cfg.minimas={...m,...geral,...(a>ANO_MIN?{aj:{...m.aj,[a]:{...m.aj?.[a],itens}}}:{anos:{...m.anos,[a]:{itens,extras}}})};return gravar([['set','meta/config',S.cfg]])}
+// linhas incluídas à mão nos anos reajustados: guarda só o que mudou naquele ano
+function ajustaExtras(f){const m=S.cfg.minimas||{}, a=anoMin(), x=JSON.parse(JSON.stringify(m.aj?.[a]||{}));
+  x.add??=[];x.del??=[];x.mud??={};f(x);S.cfg.minimas={...m,aj:{...m.aj,[a]:x}};return gravar([['set','meta/config',S.cfg]])}
 function telaMinCfg(){
   const {l,extras,dentro}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), y=scrollY;
   const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" inputmode="decimal" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b><em data-minm="${k}">${nf(d.valor)}</em><small>por mês</small></b></div>`;
   const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small data-nota="${esc(d.k)}">${notaMin(d)}</small></span>${campos(d,esc(d.k))}</div>`;
-  const avulso=d=>!essencial(d.cat,d.sub)&&d.meses.size<3&&!cfgMin().itens[d.k]?.on;
+  const ano=anoMin(), seg=ano>ANO_MIN, avulso=d=>d.av;
   const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span data-minc="${esc(c)}">${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
-  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b id="mtot">${brl(total)} por mês</b><div class="m">Marque o que é indispensável. Em cada linha, informe o valor de cada cobrança e quantas vezes ela vem no ano; a média por mês sai daí. Os números vêm de ${anoMin()}; apague um campo para voltar ao da planilha. </div></div>
-  ${cfgMin().importado?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b id="mtot">${brl(total)} por mês</b><div class="m">Marque o que é indispensável. Em cada linha, informe o valor de cada cobrança e quantas vezes ela vem no ano; a média por mês sai daí. ${seg?`Os valores de ${ano} são os de ${ano-1} com o reajuste; o que você digitar aqui vale deste ano em diante. Apague um campo para voltar ao reajustado.`:`Os números vêm de ${ano}; apague um campo para voltar ao da planilha.`}</div></div>
+  ${seg?`<div class="card"><b>Reajuste</b><label>Aumento sobre ${ano-1} (%)</label><input id="mreaj" inputmode="decimal" value="${String(reajMin(ano)).replace('.',',')}"></div>`:''}
+  ${cfgMin().importado||seg?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
   <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
   <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span>${campos(e,'#'+e.extra)}</div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor de cada cobrança</label><input id="mval" inputmode="decimal" placeholder="0,00"><label>Vezes no ano</label><input id="mvz" inputmode="numeric" value="12"><button type="button" id="mad">+ Incluir</button></div>
- <button type="button" id="mzera">↺ Voltar os valores de ${anoMin()} aos da planilha</button>
+ <button type="button" id="mzera">↺ Voltar os valores de ${ano} ${seg?'ao reajuste':'aos da planilha'}</button>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
+  const rj=$('#mreaj'); if(rj){rj.onfocus=()=>rj.select();rj.onchange=()=>{const v=lerValor(rj.value.replace('%',''));if(v===null)return telaMinCfg();const c=cfgMin();c.reaj={...c.reaj,[ano]:v};gravarMin(c);telaMinCfg()}}
   const arq=$('#marq'); if(arq)arq.onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.tipo!=='minimas')throw 0;await aplicarMinimas(d)}catch{avisar('Arquivo não reconhecido.')}};
   $('#mavu').ontoggle=e=>{minAvulsos=e.target.open};
   const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
@@ -1982,23 +2004,24 @@ function telaMinCfg(){
   };
   // muda o valor ou as vezes, de uma linha da planilha ou de uma incluída (#número)
   const poe=(k,campo,v)=>{const c=cfgMin();
+    if(k[0]==='#'&&seg){const n=c.extras[+k.slice(1)].n;ajustaExtras(x=>{const o={...x.mud[n]};if(v===null)delete o[campo];else o[campo]=v;x.mud[n]=o});return atualiza()}
     if(k[0]==='#'){const i=+k.slice(1);if(v!==null)c.extras=c.extras.map((e,j)=>j===i?{n:e.n,val:e.val??e.v,vz:e.vz??12,[campo]:v}:e)}
     else{const atual=minimas().l.find(d=>d.k===k), x={...c.itens[k]}; if(x.v!=null){x.val??=atual.val;delete x.v} if(v===null)delete x[campo];else x[campo]=v; c.itens={...c.itens,[k]:x}}
     gravarMin(c);atualiza()};
   main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);poe(e.dataset.minv,'val',v===null?null:Math.abs(v))}});
   main.querySelectorAll('[data-minn]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=parseInt(e.value,10);poe(e.dataset.minn,'vz',v>0?Math.min(v,366):null)}});
-  main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c);telaMinCfg()});
-  $('#mzera').onclick=async e=>{e.stopPropagation();if(!await confirmar(`Apagar os valores e vezes que você digitou em ${anoMin()}? As marcações continuam. Os outros anos não mudam.`))return;
-    const c=cfgMin();c.itens=Object.fromEntries(Object.entries(c.itens).map(([k,{val,vz,v,...x}])=>[k,x]));gravarMin(c);telaMinCfg()};
-  $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value),vz=parseInt($('#mvz').value,10);if(!n||!v||!(vz>0))return avisar('Informe o nome, o valor e as vezes.');const c=cfgMin();c.extras=[...c.extras,{n,val:Math.abs(v),vz}];gravarMin(c);telaMinCfg()};
+  main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();if(seg){const n=c.extras[+b.dataset.minx].n;ajustaExtras(x=>{x.del=[...new Set([...x.del,n])];x.add=x.add.filter(y=>y.n!==n);delete x.mud[n]})}else{c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c)}telaMinCfg()});
+  $('#mzera').onclick=async e=>{e.stopPropagation();if(!await confirmar(`Apagar os valores e vezes que você digitou em ${ano}? As marcações continuam.`))return;
+    const c=cfgMin();c.itens=Object.fromEntries(Object.entries(c.itens).map(([k,{val,vz,v,...x}])=>[k,x]));gravarMin(c);if(seg)ajustaExtras(x=>{x.mud={}});telaMinCfg()};
+  $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value),vz=parseInt($('#mvz').value,10);if(!n||!v||!(vz>0))return avisar('Informe o nome, o valor e as vezes.');const c=cfgMin(), novo={n,val:Math.abs(v),vz};if(seg)ajustaExtras(x=>{x.add=[...x.add.filter(y=>y.n!==n),novo];x.del=x.del.filter(y=>y!==n);delete x.mud[n]});else{c.extras=[...c.extras,novo];gravarMin(c)}telaMinCfg()};
 }
 function telaMinFim(){
   const {dentro,todas}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), f=[1,...cfgMin().pct.map(p=>1+p/100)];
   const cels=v=>f.map(x=>`<td>${inteiro(v*x)}</td>`).join('');
-  main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="card"><b>Despesas mínimas · ${anoMin()}</b><div class="m">Valores por mês. As colunas com percentual são a folga de segurança.</div>
+  main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="card"><b>Despesas mínimas · ${anoMin()}</b><div class="m">Valores por mês.${anoMin()>ANO_MIN?` Ano de ${anoMin()-1} reajustado em ${String(reajMin(anoMin())).replace('.',',')}%.`:''} As colunas com percentual são a folga de segurança.</div>
   <table class="ttab mtab"><tr><th></th><th>Hoje</th>${cfgMin().pct.map(p=>`<th>+${String(p).replace('.',',')}%</th>`).join('')}</tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th>${cels(t)}</tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}<br>${d.vz} × ${nf(d.val)}</small></th>${cels(d.valor)}</tr>`).join('')}`).join('')}
   <tr class="tt tot"><th>Total por mês</th>${cels(total)}</tr><tr class="tt"><th>Por ano</th>${cels(total*12)}</tr><tr><th>Reserva de 6 meses</th>${cels(total*6)}</tr></table>
-  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança e sem as linhas retiradas, é ${inteiro(todas)} por mês.</div></div>`;
+  <div class="m">A média de todos os gastos de ${anoMin()}${anoMin()>ANO_MIN?' (projetada pelo reajuste)':''}, sem poupança e sem as linhas retiradas, é ${inteiro(todas)} por mês.</div></div>`;
   ligaMin(telaMinFim);
 }
 // ---------- prestação de contas ----------
