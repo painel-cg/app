@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.122';
+const VERSAO='1.123';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1906,13 +1906,13 @@ function racionalTest(x){
     ...cede.map(y=>L(`Sai de ${esc(tcurto(y.id))}`,`de ${$v(y.texto)} para ${$v(y.lei)}`,y.texto-y.lei,'','Quanto essa pessoa cede para completar o mínimo dos outros.'))]):'';
   const pessoas=x.linhas.map(y=>{
     const meu=y.texto-y.me, final=y.lei-y.me, R=y.min, teto=R+livre, nome=esc(tcurto(y.id)), partes=[], vals=[];
-    if(y.me>.5){partes.push(L('Meação','soma calculada no passo 1',y.me,'','Já é dela por ter sido ganho no casamento; o testamento não mexe.'));vals.push(y.me)}
+    if(y.me>.5){partes.push(L('Meação','calculada no quadro do começo do anexo',y.me,'','Já é dela por ter sido ganho no casamento; o testamento não mexe.'));vals.push(y.me)}
     for(const q of bens)for(const [id,v,o] of q.quem)if(id===y.id&&v>.5){vals.push(v);
       partes.push(L(esc(q.b.nome),`${$v(q.her)} × ${o.p}% (${esc(o.g)})${o.n>1?` ÷ ${o.n} pessoas`:''}`,v,'',(q.b.fonte==='inv'?`Herança dos investimentos vezes o percentual que você deu ao ${esc(o.g)} nesta situação`:`Você deixou este bem ao ${esc(o.g)}, o primeiro da sua ordem com alguém vivo`)+(o.n>1?`; dividido em partes iguais entre ${o.n}.`:'.')))}
     const res=[L('Total pelo documento',vals.length>1?vals.map($v).join(' + '):'',y.texto,'soma','Tudo o que chega a essa pessoa com o que você escreveu.')];
     const conf=[];
     if(y.me>.5)conf.push(L('Só a herança, sem a meação',`${$v(y.texto)} − ${$v(y.me)}`,meu,'','A lei compara o mínimo e o máximo só com a herança.'));
-    conf.push(L('Mínimo da lei',R>.5?conta(y):'',R,'',R>.5?'Calculado no passo 2.':'Não é herdeiro obrigatório: a lei não garante nada.'));
+    conf.push(L('Mínimo da lei',R>.5?conta(y):'',R,'',R>.5?'Calculado em "O que a lei reserva".':'Não é herdeiro obrigatório: a lei não garante nada.'));
     conf.push(L('Máximo que pode receber de herança',R>.5?`mínimo ${$v(R)} + livre ${$v(livre)}`:'toda a parte livre',teto,'',R>.5?'O que já é garantido mais toda a parte livre, se você a desse só a essa pessoa.':'Só pode vir da parte livre, que é dividida com quem mais você quiser beneficiar.'));
     const fora=R>.5?meu<R-.5:meu-final>.5&&meu>teto+.5||meu-final>.5;
     const frase=R>.5&&meu<R-.5?`⚠ Fora da lei: faltam ${$v(R-meu)} (${$v(R)} − ${$v(meu)}).`
@@ -1920,12 +1920,12 @@ function racionalTest(x){
       :`✓ Dentro da lei. ${meu>=teto-.5?'Já está no máximo.':`Ainda caberia ${$v(teto-meu)} (${$v(teto)} − ${$v(meu)}), se outra pessoa receber menos.`}`;
     const aj=Math.abs(final-meu)>.5?T([L('Total depois do ajuste da lei',`${$v(y.texto)} ${y.lei>y.texto?'+':'−'} ${$v(Math.abs(y.lei-y.texto))}`,y.lei,'soma',y.lei>y.texto?'Recebe a mais para completar o mínimo.':'Cede para completar o mínimo de outra pessoa.')]):'';
     return `<div class="rpes"><h4>${nome}</h4>${T(partes.length?[...partes,...res]:res)}${T(conf)}<p class="sit">${frase}</p>${aj}</div>`}).join('');
-  return `<div class="racional"><h4>1. Meação e herança, bem a bem</h4>${t1}<h4>Somando</h4>${tot}
-  <h4>2. O que a lei reserva</h4>${t2}${t3}<h4>3. Quanto cada um recebe e por quê</h4>${pessoas}<p><small>Valores arredondados para reais; a soma pode diferir em R$ 1.</small></p></div>`;
+  return{bens:`${t1}<h4>Somando</h4>${tot}`,cena:`<div class="racional"><p><small>Meação e herança: ver o quadro ${x.conjV?`com ${cn} viva`:`sem ${cn}`}, no começo do anexo. Herança neste caso: ${$v(x.H)}.</small></p>
+  <h4>1. O que a lei reserva</h4>${t2}${t3}<h4>2. Quanto cada um recebe e por quê</h4>${pessoas}<p><small>Valores arredondados para reais; a soma pode diferir em R$ 1.</small></p></div>`};
 }
 function anexoTest(){
   const c=S.test, conj=c.pessoas.find(p=>p.papel==='conjuge'), gn=g=>esc(tgrupo(g).nome), curto={apto:'apartamento',carro:'carro',praia:'praia',outros:'outros bens',inv:'investimentos'};
-  let html='';
+  let html=''; const quadros={};
   c.regras.forEach((r,i)=>{
     const comConj=temConj(r);
     for(const semConj of comConj?[false,true]:[false]){
@@ -1933,10 +1933,10 @@ function anexoTest(){
       const det=(y,m)=>{const l=c.bens.map(b=>[curto[b.id]||b.nome,m[b.id]||0]).filter(q=>q[1]>.5).map(([n,v])=>`${n} ${inteiro(v)}`);if(y.me)l.unshift('meação '+inteiro(y.me));return l.join(' · ')};
       const faltam=[...(semConj?[esc(tcurto(conj.id))]:[]),...r.sem.map(gn)];
       html+=`<h3>${String.fromCharCode(97+i)}${comConj?(semConj?'.2':'.1'):''}) ${faltam.length?`Faltando: ${faltam.join(', ')}`:'Todos vivos'}</h3>
-      <table class="ttab"><tr><th>Quem recebe</th><th>Meu documento</th><th>Pela lei</th></tr>${x.linhas.map(y=>{const meu=det(y,y.orig), lei=det(y,y.final);return `<tr><th>${esc(tcurto(y.id))}${meu===lei?`<small>${lei}</small>`:`<small>Meu: ${meu||'nada'}</small><small>Lei: ${lei||'nada'}</small>`}</th><td>${inteiro(y.texto)}</td><td>${inteiro(y.lei)}</td></tr>`}).join('')}</table>`+(testValores===2?racionalTest(x):'');
+      <table class="ttab"><tr><th>Quem recebe</th><th>Meu documento</th><th>Pela lei</th></tr>${x.linhas.map(y=>{const meu=det(y,y.orig), lei=det(y,y.final);return `<tr><th>${esc(tcurto(y.id))}${meu===lei?`<small>${lei}</small>`:`<small>Meu: ${meu||'nada'}</small><small>Lei: ${lei||'nada'}</small>`}</th><td>${inteiro(y.texto)}</td><td>${inteiro(y.lei)}</td></tr>`}).join('')}</table>`+(testValores===2?(k=>(quadros[x.conjV]??=k.bens,k.cena))(racionalTest(x)):'');
     }
   });
-  return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. <b>Meu documento</b>: a divisão como está configurada. <b>Pela lei</b>: a mesma divisão depois de garantir o mínimo dos herdeiros necessários. Informativo: não faz parte das disposições. As letras são as do item 6; .1 e .2 são a mesma situação com e sem ${esc(tcurto(conj.id))}. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
+  return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. <b>Meu documento</b>: a divisão como está configurada. <b>Pela lei</b>: a mesma divisão depois de garantir o mínimo dos herdeiros necessários. Informativo: não faz parte das disposições. As letras são as do item 6; .1 e .2 são a mesma situação com e sem ${esc(tcurto(conj.id))}. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${testValores===2?`<div class="racional">${[true,false].filter(k=>quadros[k]).map(k=>`<h3>Meação e herança, bem a bem: ${k?'com':'sem'} ${esc(tcurto(conj.id))}${k?' viva':''}</h3>${quadros[k]}`).join('')}</div>`:''}${html}`;
 }
 // folha em branco, só com pautas, para o codicilo escrito à mão (o modelo aparece na tela, não no papel)
 const codiFolha=()=>`<div class="codi" aria-label="Folha pautada para o codicilo">${'<i></i>'.repeat(22)}</div>`;
