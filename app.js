@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.94';
+const VERSAO='1.95';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1745,11 +1745,11 @@ function telaTestFim(){
   const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['curador','Curador dos menores'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)'],['t1','Testemunha 1 (nome e CPF)'],['t2','Testemunha 2 (nome e CPF)'],['t3','Testemunha 3 (nome e CPF)']];
   main.innerHTML=`<div class="card tavisa"><b>Antes de valer</b><ol class="tal"><li>Este texto é uma minuta. Peça a revisão de um advogado.</li><li>Só vale assinado em papel, por você e 3 testemunhas, ou lavrado em cartório (testamento público, o mais seguro).</li><li>Testemunhas não podem ser beneficiárias nem cônjuge ou parente delas.</li><li>Não pode haver campo em branco nem rasura.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
-  <div class="pills seg"><button type="button" id="tcop">Copiar texto</button><button type="button" id="timp">Imprimir / PDF</button></div>
+  <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
   <div class="card" id="folha">${textoTest()}</div>`;
   main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=textoTest()});
   $('#tcop').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText($('#folha').innerText);avisar('Texto copiado.')}catch{avisar('Não consegui copiar.')}};
-  $('#timp').onclick=e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n)return avisar(`Faltam ${n} campos (marcados em amarelo). Preencha antes de imprimir.`);print()};
+  $('#timp').onclick=async e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n&&!await confirmar(`Faltam ${n} campos (em amarelo). Imprimir assim mesmo, só como rascunho? Para assinar, preencha todos.`))return;setTimeout(()=>print(),300)};
 }
 // ---------- prestação de contas ----------
 // os nomes ficam na configuração (no banco de dados), não no código
