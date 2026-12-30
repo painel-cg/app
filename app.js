@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.125';
+const VERSAO='1.126';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2085,13 +2085,13 @@ function apSim(c,B){
     const y=+m.slice(0,4), emp=m<=saida, itens=[], notas=[];
     if(m.endsWith('-01')&&y>2027)idx*=1+c.ipca[y]/100;
     const ent=(n,v)=>{if(v>.5){itens.push([n,v]);cx+=v}}, sai=(n,v)=>{if(v>.5){itens.push([n,-v]);cx-=v}};
-    const rend=cx>0?cx*(Math.pow(1+c.juros[y]/100,1/12)-1)*(1-c.ir/100):0; cx+=rend;
-    for(let i=venc.length-1;i>=0;i--){const o=venc[i]; o.v*=1+o.tx*(1-c.ir/100); if(o.m<=m){cx+=o.v;notas.push(`Vence ${o.nome}: ${inteiro(o.v)}`);venc.splice(i,1)}}
+    const ini=cx, solta=[], fiiRenda=()=>fii; const rend=cx>0?cx*(Math.pow(1+c.juros[y]/100,1/12)-1)*(1-c.ir/100):0; cx+=rend;
+    for(let i=venc.length-1;i>=0;i--){const o=venc[i]; o.v*=1+o.tx*(1-c.ir/100); if(o.m<=m){cx+=o.v;solta.push([o.nome,o.v,'cdb']);venc.splice(i,1)}}
     for(const o of [...txs.trava,...txs.fora])o.v*=1+o.tx;
     renda*=Math.pow((1+c.ipca[y]/100)*(1+c.jurosRenda/100),1/12); def*=Math.pow(1+c.ipca[y]/100,1/12);
     if(prev){prev*=1.008; if(emp)prev+=apPrev}
     ent('Dividendos dos FIIs',(fii+liq)*c.dy/100);
-    if(liq>.5){const n=m<=c.vendeAte?difMes(m,c.vendeAte)+1:1, v=liq/n; liq-=v; cx+=v; notas.push(`Venda de FII: ${inteiro(v)}`)}
+    if(liq>.5){const n=m<=c.vendeAte?difMes(m,c.vendeAte)+1:1, v=liq/n; liq-=v; cx+=v; solta.push(['FII a vender',v,'fii'])}
     fg*=1+rf; if(emp)fg+=dep;
     if(emp){
       ent('Guardado do salário',c.guarda??B.guarda[m]??B.media);
@@ -2111,13 +2111,13 @@ function apSim(c,B){
       sai('Parcelas já assumidas',B.parc[m]||0);
     }
     if(cx<0){
-      let precisa=-cx; const a=Math.min(precisa,liq); liq-=a; precisa-=a; cx+=a;
-      const b=Math.min(precisa,fii); if(b>.5){fii-=b;cx+=b;vendeu??={m,v:0};vendeu.v+=b;notas.push(`Vende FII para cobrir: ${inteiro(b)}`)}
+      let precisa=-cx; const a=Math.min(precisa,liq); liq-=a; precisa-=a; cx+=a; if(a>.5)solta.push(['FII a vender',a,'fii']);
+      const b=Math.min(precisa,fii); if(b>.5){fii-=b;cx+=b;vendeu??={m,v:0};vendeu.v+=b;solta.push(['Venda de FII de renda',b,'venda'])}
       if(cx<-.5){falta??={m,v:0};falta.v=-cx}
     }
     const total=cx+pico(venc)+liq+fii+prev;
     if(!emp&&(!min||cx<min.v))min={m,v:cx};
-    meses.push({m,emp,itens,notas,rend,cx,total,entra:itens.filter(i=>i[1]>0).reduce((s,i)=>s+i[1],0),sai:-itens.filter(i=>i[1]<0).reduce((s,i)=>s+i[1],0)});
+    meses.push({m,emp,itens,rend,cx,total,ini,solta,preso:{cdb:pico(venc),liq,fg,prev,trava:pico(txs.trava),renda,fii},entra:itens.filter(i=>i[1]>0).reduce((s,i)=>s+i[1],0),sai:-itens.filter(i=>i[1]<0).reduce((s,i)=>s+i[1],0)});
   }
   const u=meses[meses.length-1]||{cx,total:cx};
   return{def,meses,resc,inicio,min,vendeu,falta,carroV,carroM,fim:{cx:u.cx,fii:fii+liq,prev,venc:pico(venc),total:u.total,trava:pico(txs.trava),fora:pico(txs.fora),renda,fg}};
@@ -2135,83 +2135,116 @@ function apCenarios(c){
 }
 const apStatus=r=>r.falta?['ruim',`Falta dinheiro em ${rotMes(r.falta.m)}`]:r.vendeu?['alerta',`Chega, mas vendendo FII a partir de ${rotMes(r.vendeu.m)}`]:['bom','O dinheiro chega até dez/29'];
 const AP_TIPOS=[['sem','Demitido'],['acordo','Acordo'],['pedido','Peço demissão']];
-let aposAba='visao', aposAbertos=new Set();
-const segAp=(chave,lista,atual)=>`<div class="pills seg rolar">${lista.map(([k,n])=>`<button type="button" data-apk="${chave}" data-v="${k}" class="${String(k)===String(atual)?'on':''}">${n}</button>`).join('')}</div>`;
+let aposAba='visao';
+const segAp=(chave,lista,atual)=>`<div class="pills seg rolar">${lista.map(([k,n])=>`<button type="button" data-apk="${chave}" data-av="${k}" class="${String(k)===String(atual)?'on':''}">${n}</button>`).join('')}</div>`;
 const linhaAp=(r,v,sub='',cls='')=>`<div class="apl ${cls}"><span>${r}${sub?`<small>${sub}</small>`:''}</span><b>${v}</b></div>`;
 function grafAp(r,saida){
   const l=r.meses; if(l.length<2)return'';
-  const W=360,H=130,max=Math.max(1,...l.map(x=>x.total)), X=i=>4+i*(W-8)/(l.length-1), Y=v=>H-18-Math.max(0,v)/max*(H-34);
+  const W=360,H=140,max=Math.max(1,...l.map(x=>x.total)), X=i=>6+i*(W-12)/(l.length-1), Y=v=>H-18-Math.max(0,v)/max*(H-42);
   const linha=f=>l.map((x,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(f(x)).toFixed(1)}`).join('');
-  const is=l.findIndex(x=>x.m===saida);
-  return`<svg class="apg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dinheiro do plano mês a mês">
+  const is=l.findIndex(x=>x.m===saida), u=l[l.length-1], mil=v=>Math.round(v/1000).toLocaleString('pt-BR')+' mil';
+  return`<svg class="apg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Todo o dinheiro e o dinheiro líquido, mês a mês">
   <path d="${linha(x=>x.total)}L${X(l.length-1)} ${H-18}L${X(0)} ${H-18}Z" class="at"/><path d="${linha(x=>x.total)}" class="lt"/><path d="${linha(x=>x.cx)}" class="lc"/>
-  ${is>=0?`<line x1="${X(is)}" x2="${X(is)}" y1="12" y2="${H-18}" class="ls"/><text x="${X(is)+3}" y="11">saída</text>`:''}
+  ${is>=0?`<line x1="${X(is)}" x2="${X(is)}" y1="18" y2="${H-18}" class="ls"/><text x="${X(is)+3}" y="16">último salário</text>`:''}
   ${l.map((x,i)=>x.m.endsWith('-01')?`<text x="${X(i)}" y="${H-5}">${x.m.slice(0,4)}</text>`:'').join('')}
-  <text x="${W-4}" y="${Y(l[l.length-1].total)-4}" text-anchor="end">${inteiro(l[l.length-1].total)}</text></svg>
-  <div class="m aleg"><i class="c1"></i>Dinheiro do plano <i class="c2"></i>Disponível na hora</div>`;
+  <text x="${W-6}" y="${Y(u.total)-5}" text-anchor="end" class="v">tudo: ${mil(u.total)}</text><text x="${W-6}" y="${Y(u.cx)+17}" text-anchor="end" class="v">líquido: ${mil(u.cx)}</text></svg>`;
 }
 function visaoAp(c,B,r){
   const [cls,txt]=apStatus(r), f=r.fim, def=r.def, folga=apFolga(c,B);
-  const ap=mercado('imovel'), carro=c.carroOn?0:r.carroV, total=f.total+f.trava+f.fora+f.renda+f.fg+ap+carro;
   const pa=apPorAno(r), ya=pa[+c.saida.slice(0,4)+1]?String(+c.saida.slice(0,4)+1):Object.keys(pa).pop(), mm=pa[ya]||{n:1,gasto:0,saque:0,v:{}}, pont=mm.v.outros||0;
-  const y1=+somaMes(c.saida,1).slice(0,4), custo=(B.custo[Math.min(y1,2029)]||0)*(1+c.folga/100)+(c.mercado??B.dia)+c.extra;
   const cen=apCenarios(c);
-  return`<div class="card apsai"><div class="apst"><button type="button" data-apm="-1" aria-label="Um mês antes">‹</button><span><small>Último mês de trabalho</small><b>${rotMes(c.saida)}</b></span><button type="button" data-apm="1" aria-label="Um mês depois">›</button></div>${segAp('tipo',AP_TIPOS,c.tipo)}</div>
+  const ap=mercado('imovel'), carro=c.carroOn?0:r.carroV, total=f.total+f.trava+f.fora+f.renda+f.fg+ap+carro;
+  return`<div class="card apsai"><div class="apst"><button type="button" data-apm="-1" aria-label="Um mês antes">‹</button><span><small>Último mês de trabalho</small><b>${rotMes(c.saida)}</b></span><button type="button" data-apm="1" aria-label="Um mês depois">›</button></div>${segAp('tipo',AP_TIPOS,c.tipo)}<div class="m">Mude o mês ou o tipo de saída e tudo abaixo é recalculado.</div></div>
   <div class="card aph ${cls}"><div class="selo">${cls==='bom'?'✓':cls==='alerta'?'!':'✕'} ${txt}</div>
-    <small>Em dez/29 você ainda tem, fora o Renda+</small><div class="grande">${inteiro(f.total)}</div><div class="m">equivale a ${inteiro(f.total/def)} em dinheiro de hoje</div>
-    ${ya?`<div class="apk2"><div><small>Gasta por mês</small><b>${inteiro((mm.gasto-pont)/mm.n)}</b><i>média de ${ya||'—'}</i></div><div><small>Saca por mês</small><b>${inteiro(Math.max(0,mm.saque-pont)/mm.n)}</b><i>média de ${ya||'—'}</i></div><div><small>Pode gastar a mais</small><b>${inteiro(folga)}</b><i>por mês, chegando com ${apMil(c.meta)}</i></div></div>`:'<div class="m">Neste cenário você trabalha até dez/29: não há o que sacar.</div>'}</div>
+    <small>Quanto sobra em dez/29</small><div class="grande">${inteiro(f.total)}</div>
+    <div class="m">Depois de pagar todas as contas até lá: o dinheiro líquido, os FIIs e o que ainda não venceu. Renda+, FGTS e apartamento ficam fora. Em dinheiro de hoje: ${inteiro(f.total/def)}.</div>
+    ${ya?linhaAp('Gasto por mês',inteiro((mm.gasto-pont)/mm.n),`Tudo o que sai: despesas mínimas, mercado, lazer e parcelas (média de ${ya}).`)
+      +linhaAp('Saque por mês',inteiro(Math.max(0,mm.saque-pont)/mm.n),'A parte do gasto que sai do seu dinheiro líquido. O resto é pago pelos dividendos e pelo seguro.')
+      +linhaAp('Dá para gastar a mais',inteiro(folga)+'/mês',`Quanto caberia ALÉM do gasto acima, todo mês depois de sair, chegando em dez/29 com ${apMil(c.meta)}. Esse valor de chegada se escolhe em Premissas.`):'<div class="m">Neste cenário você trabalha até dez/29: não há o que sacar.</div>'}</div>
   ${mensalAp(c,r)}
-  <div class="card">${grafAp(r,c.saida)}</div>
-  <div class="card"><b>Patrimônio em dez/29</b>
-    ${linhaAp('Disponível na hora',inteiro(f.cx))}${f.fii>.5?linhaAp('FIIs',inteiro(f.fii),'renda de '+inteiro(f.fii*c.dy/100)+' por mês'):''}
-    ${linhaAp('Renda+',inteiro(f.renda),`${inteiro(f.renda/def)} em dinheiro de hoje · passa a pagar em jan/30`)}${linhaAp('FGTS',inteiro(f.fg),r.fim.fg<1?'sacado na saída':c.fgtsMod==='aniv'?`retido; 3 anos fora da CLT liberam o saque (${+c.saida.slice(0,4)+3})`:'')}
-    ${f.trava>.5?linhaAp('Travado até depois de 2029',inteiro(f.trava)):''}${f.fora>.5?linhaAp('Reserva à parte',inteiro(f.fora),'não entra na conta mensal'):''}
+  <div class="card"><b>Como o seu dinheiro evolui</b><div class="m">Cada ponto é o fim de um mês.</div>${grafAp(r,c.saida)}
+    <div class="apleg"><p><i class="c1"></i><span><b>Azul: todo o dinheiro do plano.</b> Líquido, FIIs e o que ainda vai vencer.</span></p><p><i class="c2"></i><span><b>Dourada: só o líquido.</b> É o que paga as contas.</span></p><p><i class="c3"></i><span>A distância entre as duas é o que está preso ou em FII.</span></p></div></div>
+  <div class="card"><b>Tudo o que você terá em dez/29</b>
+    ${linhaAp('Líquido',inteiro(f.cx),'pode usar na hora')}${f.fii>.5?linhaAp('FIIs',inteiro(f.fii),'geram '+inteiro(f.fii*c.dy/100)+' de dividendos por mês'):''}
+    ${f.venc>.5?linhaAp('Aplicações ainda por vencer',inteiro(f.venc)):''}
+    ${linhaAp('Renda+',inteiro(f.renda),`${inteiro(f.renda/def)} em dinheiro de hoje; passa a pagar por mês em jan/30`)}
+    ${linhaAp('FGTS',inteiro(f.fg),r.fim.fg<1?'sacado na saída':c.fgtsMod==='aniv'?`fica retido; 3 anos fora da CLT liberam o saque (${+c.saida.slice(0,4)+3})`:'')}
+    ${f.trava>.5?linhaAp('Preso até depois de 2029',inteiro(f.trava),'aplicações com vencimento mais longo'):''}${f.fora>.5?linhaAp('Reserva à parte',inteiro(f.fora),'viagem e Nomad; não paga as contas do plano'):''}
     ${ap?linhaAp('Apartamento',inteiro(ap),'valor de hoje'):''}${carro?linhaAp('Carro',inteiro(carro)):''}${linhaAp('Total',inteiro(total),'','tot')}</div>
   ${rendaAp(c,r,def)}
-  <div class="card"><b>E se…</b><div class="m">Toque em um cenário para adotá-lo.</div>${cen.map(([n,o,fixo],i)=>{const s=i?apSim({...c,...o},B):r,[k]=apStatus(s), d=s.fim.total-f.total;
-    return`<button type="button" class="apc ${k}" data-apc="${i}" ${!i||fixo?'disabled':''}><i></i><span>${n}<small>${s.falta?'falta em '+rotMes(s.falta.m):s.vendeu?'vende FII em '+rotMes(s.vendeu.m):'não falta'}</small></span><b>${inteiro(s.fim.total)}${i&&Math.abs(d)>1?`<small class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</small>`:''}</b></button>`}).join('')}
-    <div class="m">Cenário apertado: FII rendendo 0,5% ao mês, juros 3 pontos menores e gastos essenciais 20% maiores.</div></div>`;
+  <div class="card"><b>E se eu fizer diferente?</b><div class="m">Cada linha muda uma coisa no seu plano. À direita, quanto sobra em dez/29 (fora o Renda+) e a diferença para o seu plano. Toque para adotar.</div>${cen.map(([n,o,fixo],i)=>{const s=i?apSim({...c,...o},B):r,[k]=apStatus(s), d=s.fim.total-f.total;
+    return`<button type="button" class="apc ${k}" data-apc="${i}" ${!i||fixo?'disabled':''}><i></i><span>${n}<small>${s.falta?'falta dinheiro em '+rotMes(s.falta.m):s.vendeu?'precisa vender FII em '+rotMes(s.vendeu.m):'o dinheiro dá até dez/29'}</small></span><b>${inteiro(s.fim.total)}${i&&Math.abs(d)>1?`<small class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</small>`:''}</b></button>`}).join('')}
+    <div class="m">Bolinha verde: dá. Laranja: dá, mas vendendo FII. Vermelha: falta. Cenário apertado: FII rendendo 0,5% ao mês, juros 3 pontos menores e gastos essenciais 20% maiores.</div></div>`;
 }
 const apReal=(c,m)=>r2(ativos().filter(x=>x.inst!=='FGTS'&&['livre','vence','liquidar','fii','saida'].includes(classeAp(c,x))).reduce((s,x)=>s+saldoEm(x,m),0));
-function mesesAp(c,B,r){
-  const ref=c.ref?.m||{}, passados=Object.keys(ref).filter(m=>m<=B.k).sort();
-  const hist=passados.length?`<div class="card"><b>Previsto × real</b><div class="m">Dinheiro do plano no fim de cada mês já fechado em Investimentos.</div>${passados.map(m=>{const v=apReal(c,m), d=v-ref[m];return linhaAp(rotMes(m),inteiro(v),`previsto ${inteiro(ref[m])} · <span class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</span>`)}).join('')}</div>`:'';
-  const anos=[...new Set(r.meses.map(x=>x.m.slice(0,4)))];
-  return`<div class="card"><b>Para acompanhar</b><div class="m">${c.ref?`Plano fixado em ${c.ref.em.split('-').reverse().join('/')}. A cada mês fechado em Investimentos, o real aparece ao lado do previsto.`:'Fixe o plano atual para comparar, mês a mês, o previsto com o que aconteceu.'}</div><button type="button" class="pri" id="apfix">${c.ref?'Fixar de novo com os números atuais':'📌 Fixar este plano'}</button></div>${hist}
-  ${anos.map(y=>{const l=r.meses.filter(x=>x.m.startsWith(y)), e=l.reduce((s,x)=>s+x.entra,0), s=l.reduce((t,x)=>t+x.sai,0);
-  return`<div class="card apano"><div class="apah"><b>${y}</b><span><i class="pos">+${inteiro(e)}</i><i class="neg">−${inteiro(s)}</i></span></div>
-  ${l.map(x=>`<details class="apmes ${x.m===c.saida?'saida':''}" data-apd="${x.m}" ${aposAbertos.has(x.m)?'open':''}><summary><span class="mn">${MES[+x.m.slice(5)-1].slice(0,3)}${x.m===c.saida?'<em>saída</em>':''}</span>
-    <span class="fl">${x.emp?(x.entra?`<i class="pos">+${inteiro(x.entra)}</i>`:'')+(x.sai?`<i class="neg">−${inteiro(x.sai)}</i>`:''):`<i class="neg">gasta ${inteiro(x.sai)}</i><i>saca ${inteiro(apSaque(x))}</i>`}</span><b class="${x.cx<0?'neg':''}">${inteiro(x.cx)}</b></summary>
-    <div>${x.itens.map(([n,v])=>linhaAp(esc(n),(v<0?'−':'+')+inteiro(Math.abs(v)),'',v<0?'s':'e')).join('')}${x.rend>.5?linhaAp('Juros do que está na hora','+'+inteiro(x.rend),'','e'):''}${x.notas.map(n=>`<p>↳ ${esc(n)}</p>`).join('')}${x.emp?'':linhaAp('Você saca neste mês',inteiro(apSaque(x)),'gasto menos dividendos e seguro','tot')}${linhaAp('Disponível na hora',inteiro(x.cx),'','tot')}${linhaAp('Dinheiro do plano',inteiro(x.total),'com FIIs e o que ainda vai vencer')}</div></details>`).join('')}</div>`}).join('')}
-  <div class="m">O número à direita é o que fica disponível na hora no fim do mês.</div>`;
+const apNum=v=>Math.round(v).toLocaleString('pt-BR');
+const apCurto=n=>({'Guardado do salário':'salário','Aviso prévio':'aviso','13º proporcional':'13º','Multa do FGTS':'multa FGTS','Dividendos dos FIIs':'dividendos','Venda do carro':'carro',
+  'Saque-aniversário do FGTS':'FGTS','Saque do FGTS na saída':'FGTS','Previdência da empresa':'previdência','Despesas essenciais':'mínimas','Mercado e lazer':'mercado','Gasto extra':'extra',
+  'Parcelas já assumidas':'parcelas','Aporte no Renda+':'Renda+','Venda de FII de renda':'FII de renda','FII a vender':'FII'}[n]||(n.startsWith('Seguro-des')?n.replace('Seguro-desemprego','seguro'):n.length>20?n.slice(0,19)+'…':n));
+const apPreso=p=>[['CDB/LCA',p.cdb],['FII a vender',p.liq],['FGTS',p.fg],['previdência',p.prev]].filter(q=>q[1]>.5);
+const apDepois=p=>[['Renda+',p.renda],['longo prazo',p.trava]].filter(q=>q[1]>.5);
+// uma linha da tabela: o que entra, o que solta do preso, o que sai e de onde
+function apLinha(x){
+  const solto=/^(Saque|Previdência)/, e=[], so=x.solta.map(([n,v])=>[n,v]), g=[];
+  for(const [n,v] of x.itens){if(v<0)g.push([n,-v]);else(solto.test(n)?so:e).push([n,v])}
+  const sm=l=>l.reduce((s,q)=>s+q[1],0), gasto=sm(g), renda=x.emp?0:Math.min(gasto,sm(e.filter(q=>apRecorre(q[0]))));
+  return{e,so,g,entra:sm(e),solta:sm(so),gasto,renda,balde:gasto-renda};
 }
-function guardarAp(c,B,r){
-  const ini=r.inicio, depois=somaMes(c.saida,1);
-  const janelas=[[depois,somaMes(c.saida,12)],[somaMes(c.saida,13),somaMes(c.saida,24)],[somaMes(c.saida,25),AP_FIM]].filter(([a,b])=>a<=AP_FIM&&b>=a).map(([a,b])=>[a,b>AP_FIM?AP_FIM:b]);
-  const antes=ini.venc.filter(o=>o.m<=depois).reduce((s,o)=>s+o.v,0);
-  let livre=ini.cx+antes, total=0;
-  const potes=janelas.map(([a,b],i)=>{
-    const g=r.meses.filter(x=>x.m>=a&&x.m<=b).reduce((s,x)=>s+x.sai,0); total+=g;
-    const tem=i?ini.venc.filter(o=>o.m>janelas[i-1][0]&&o.m<=a).reduce((s,o)=>s+o.v,0):0;
-    const precisa=Math.max(0,g-tem), usa=Math.min(precisa,livre), falta=precisa-usa; livre-=usa;
-    const acao=!i?(falta<1?`Deixe <b>${inteiro(g)}</b> em liquidez diária. Você já tem.`:`Deixe <b>${inteiro(usa)}</b> em liquidez diária; os outros ${inteiro(falta)} saem da rescisão.`)
-      :precisa<1?'Já está coberto pelo que vence nesse intervalo.'
-      :`Aplique <b>${inteiro(precisa)}</b> em algo que vença até <b>${rotMes(a)}</b>.${falta>1?` Hoje há ${inteiro(usa)} livres; o resto vem da rescisão.`:''}`;
-    return`<div class="apdg"><i>${i+1}</i><div><b>${rotMes(a)} a ${rotMes(b)}</b>${linhaAp('Contas do período',inteiro(g))}${i?linhaAp('Já vence a tempo',inteiro(tem)):''}<div class="apac">${acao}</div></div></div>`}).join('');
-  const porAno={}; for(const o of ini.venc)(porAno[o.m.slice(0,4)]??=[]).push(o);
-  const hoje=ini.cx+ini.venc.reduce((s,o)=>s+o.v,0)+ini.liq+ini.fii+ini.prev;
-  return`<div class="card aph bom"><small>Para pagar as contas até ${rotMes(AP_FIM)}, separe</small><div class="grande">${inteiro(total)}</div><div class="m">${janelas.length} potes, um para cada período. Não conta com dividendos, seguro ou FGTS: o que entrar é folga.</div>
-    <div class="apreg">${livre>1?`Depois dos potes ainda ficam <b>${inteiro(livre)}</b> livres hoje, além dos FIIs e dos outros vencimentos. Esse dinheiro não tem data de uso antes de 2030.`:'O que está livre hoje fica todo nos potes.'}</div></div>
-  <div class="card"><b>Os potes</b>${potes}<div class="m">Os valores mudam sozinhos quando você muda as premissas. Quando um CDB vencer, reaplique respeitando a data do pote.</div></div>
-  <div class="card"><b>Onde o dinheiro está hoje</b><div class="m">Saldos de ${rotMes(B.k)}, de Investimentos.</div>
-    ${linhaAp('Disponível na hora',inteiro(ini.cx),'Tesouro, liquidez diária, caixinhas')}
-    ${Object.entries(porAno).sort().map(([y,l])=>linhaAp('Vence em '+y,inteiro(l.reduce((s,o)=>s+o.v,0)),l.sort((a,b)=>a.m.localeCompare(b.m)).map(o=>`${rotMes(o.m)} ${esc(o.nome)} (${inteiro(o.v)})`).join('<br>'))).join('')}
-    ${ini.liq>.5?linhaAp('FIIs a vender',inteiro(ini.liq),'vendidos aos poucos até '+rotMes(c.vendeAte)):''}${ini.fii>.5?linhaAp('FIIs para renda',inteiro(ini.fii)):''}${ini.prev>.5?linhaAp('Previdência da empresa',inteiro(ini.prev),'entra na saída'):''}${linhaAp('Total',inteiro(hoje),'sem Renda+, FGTS e reservas à parte','tot')}</div>
-  <div class="card"><b>Para escolher cada aplicação</b>
-    ${linhaAp('Liquidez diária','','Resgata quando quiser. É o lugar do pote 1.')}
-    ${linhaAp('Com vencimento','','Só serve se vencer até a data do pote. Sair antes pode não ser possível ou dar perda.')}
-    ${linhaAp('FII','','Renda mensal sem garantia, e o preço oscila. Não conte com ele para uma data certa.')}
-    <div class="m">Isto é uma conta de prazos, não recomendação de investimento. A escolha dos produtos é sua.</div></div>`;
+function mesesAp(c,B,r){
+  const tot=l=>l.reduce((s,q)=>s+q[1],0);
+  const cel=(v,partes=[],cls='')=>`<td class="${cls}">${Math.abs(v)<.5?'<span class="z">—</span>':`<b>${apNum(v)}</b>`}${partes.length?partes.map(([n,q])=>`<small>${esc(apCurto(n))} ${apNum(q)}</small>`).join(''):''}</td>`;
+  const paga=(renda,balde)=>`<td>${renda+balde<.5?'<span class="z">—</span>':`${renda>.5?`<small>renda do mês ${apNum(renda)}</small>`:''}${balde>.5?`<small class="bd">do líquido</small><b>${apNum(balde)}</b>`:''}`}</td>`;
+  const preso=p=>{const l=apPreso(p), d=apDepois(p);return cel(tot(l),l)+cel(tot(d),d)};
+  let corpo='';
+  for(const y of [...new Set(r.meses.map(x=>x.m.slice(0,4)))]){
+    const l=r.meses.filter(x=>x.m.startsWith(y)), d=l.map(apLinha), s=f=>d.reduce((t,q)=>t+q[f],0), u=l[l.length-1];
+    corpo+=l.map((x,i)=>{const q=d[i];return`<tr class="${x.m===c.saida?'saida':''}"><th>${rotMes(x.m)}<em class="${x.cx<0?'neg':''}">${apNum(x.cx)}</em>${x.m===c.saida?'<small>último salário</small>':''}</th>
+      ${cel(x.ini)}${cel(q.entra,q.e,'apmais')}${cel(x.rend,[],'apmais')}${cel(q.solta,q.so,'apsolta')}
+      ${x.emp&&q.gasto<.5?'<td><small>pago pelo salário</small></td>':cel(q.gasto,q.g,'apmenos')}${paga(q.renda,q.balde)}
+      <td class="fim ${x.cx<0?'neg':''}"><b>${apNum(x.cx)}</b></td>${preso(x.preso)}${cel(x.preso.fii)}</tr>`}).join('');
+    corpo+=`<tr class="aptot"><th>Total ${y}<em>${apNum(u.cx)}</em></th>${cel(l[0].ini)}${cel(s('entra'),[],'apmais')}${cel(l.reduce((t,x)=>t+x.rend,0),[],'apmais')}${cel(s('solta'),[],'apsolta')}${cel(s('gasto'),[],'apmenos')}${paga(s('renda'),s('balde'))}<td class="fim"><b>${apNum(u.cx)}</b></td>${cel(tot(apPreso(u.preso)))}${cel(tot(apDepois(u.preso)))}${cel(u.preso.fii)}</tr>`;
+  }
+  const cab=[['Começa','dinheiro líquido'],['+ Entra','dinheiro novo'],['+ Rende','juros do líquido'],['+ Solta','preso vira líquido'],['− Gasta','no mês'],['De onde sai','o gasto'],['= Termina','dinheiro líquido'],['Ainda preso','vai soltar'],['Só 2030+','não solta antes'],['FIIs','geram renda']];
+  const ref=c.ref?.m||{}, passados=Object.keys(ref).filter(m=>m<=B.k).sort();
+  const hist=passados.length?`<div class="card"><b>Previsto × real</b><div class="m">Todo o dinheiro do plano no fim de cada mês já fechado em Investimentos.</div>${passados.map(m=>{const v=apReal(c,m), d=v-ref[m];return linhaAp(rotMes(m),inteiro(v),`previsto ${inteiro(ref[m])} · <span class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</span>`)}).join('')}</div>`:'';
+  return`<div class="m apcomo"><b>Começa + Entra + Rende + Solta − Gasta = Termina.</b> Embaixo de cada mês, o líquido que sobra no fim dele. Valores em reais; arraste a tabela para os lados.</div>
+  <div class="apw"><table class="apm"><thead><tr><th>Mês<small>e como termina</small></th>${cab.map(([a,b])=>`<th>${a}<small>${b}</small></th>`).join('')}</tr></thead><tbody>${corpo}</tbody></table></div>
+  <div class="card"><b>Para acompanhar</b><div class="m">${c.ref?`Plano fixado em ${c.ref.em.split('-').reverse().join('/')}. A cada mês fechado em Investimentos, o real aparece ao lado do previsto.`:'Fixe o plano atual para comparar, mês a mês, o previsto com o que aconteceu.'}</div><button type="button" class="pri" id="apfix">${c.ref?'Fixar de novo com os números atuais':'📌 Fixar este plano'}</button></div>${hist}`;
+}
+function baldesAp(c,B,r){
+  const k=B.k, g={}; let fgHoje=0;
+  for(const x of ativos()){const v=saldoEm(x,k); if(x.inst==='FGTS'){if(x===contaFgts())fgHoje=v;continue}
+    let cl=classeAp(c,x); if(cl==='vence'&&!((x.venc||'').slice(0,7)>k))cl='livre'; g[cl]=(g[cl]||0)+v}
+  const v=n=>g[n]||0, preso=v('vence')+v('liquidar')+v('saida')+fgHoje, depois=somaMes(c.saida,1);
+  // quando cada coisa presa vira líquida
+  const ev=[]; let fiiN=0, fiiV=0, fiiAte=null;
+  for(const x of r.meses){
+    for(const [n,q,t] of x.solta){if(t==='fii'){fiiN++;fiiV+=q;fiiAte=x.m}else ev.push([x.m,n,q])}
+    for(const [n,q] of x.itens)if(q>0&&/^(Saque|Previdência)/.test(n))ev.push([x.m,n,q]);
+  }
+  if(fiiN)ev.push([somaMes(k,1),fiiN>1?`FII a vender, aos poucos até ${rotMes(fiiAte)}`:'FII a vender',fiiV]);
+  ev.sort((a,b)=>a[0].localeCompare(b[0]));
+  const anos=[...new Set(ev.map(e=>e[0].slice(0,4)))];
+  const pos=r.meses.filter(x=>!x.emp), ano1=pos.slice(0,12).reduce((s,x)=>s+x.sai,0);
+  const menor=r.meses.reduce((a,x)=>!a||x.cx<a.cx?x:a,null), pode=Math.floor(Math.max(0,Math.min(v('livre'),menor?menor.cx:0)-ano1)/1000)*1000;
+  return`<div class="card"><b>Seus baldes hoje</b><div class="m">Saldos de ${rotMes(k)}, de Investimentos.</div>
+    ${linhaAp('💧 Líquido',inteiro(v('livre')),'É o que paga as contas: Tesouro, liquidez diária, caixinhas.')}
+    ${linhaAp('🔒 Preso',inteiro(preso),'Ainda não paga conta. Vira líquido nas datas abaixo (CDB, LCA, FII a vender, FGTS, previdência).')}
+    ${linhaAp('🏢 FIIs de renda',inteiro(v('fii')),'Ficam aplicados; só os dividendos caem no líquido.')}
+    ${linhaAp('🗓 Só a partir de 2030',inteiro(v('renda')+v('trava')),'Renda+ e o que vence depois de dez/29.')}
+    ${linhaAp('✈️ À parte',inteiro(v('fora')),'Viagem e Nomad. Fora das contas do plano.')}</div>
+  <div class="card"><b>Quando o preso vira líquido</b>
+    ${anos.map(y=>`<div class="apan">${y}</div>${ev.filter(e=>e[0].startsWith(y)).map(([m,n,q])=>`<div class="apq"><i>${MES[+m.slice(5)-1].slice(0,3)}</i><span>${esc(n)}</span><b>${inteiro(q)}</b></div>`).join('')}`).join('')}
+    <div class="apan">2030 em diante</div>
+    <div class="apq"><i>Jan</i><span>Renda+ começa a pagar todo mês</span><b></b></div>
+    ${r.fim.fg>1&&c.fgtsMod==='aniv'?`<div class="apq"><i>${+c.saida.slice(0,4)+3}</i><span>FGTS retido (3 anos fora da CLT)</span><b>${inteiro(r.fim.fg)}</b></div>`:''}
+    ${r.fim.trava>1?`<div class="apq"><i>—</i><span>Aplicações de vencimento longo</span><b>${inteiro(r.fim.trava)}</b></div>`:''}</div>
+  ${pos.length?`<div class="card"><b>O que fazer para não faltar</b>
+    ${linhaAp('1. Tenha um ano de contas líquido',inteiro(ano1),v('livre')>=ano1?`Você já tem: ${inteiro(v('livre'))} líquidos hoje.`:`Hoje há ${inteiro(v('livre'))}; a diferença precisa vir do que vence antes de ${rotMes(depois)}.`)}
+    ${linhaAp('2. Ponto mais baixo do líquido',inteiro(menor.cx),`${rotMes(menor.m)}. ${menor.cx>=0?'Não fica negativo.':'Aqui falta dinheiro.'}`)}
+    ${linhaAp('3. Dá para prender até',inteiro(pode),pode?'Do líquido de hoje, o que pode ir para prazos até dez/29 sem baixar de um ano de contas.':'Melhor manter tudo líquido.')}
+    ${linhaAp('4. Quando algo vencer','','Cai no líquido. Pode reaplicar, respeitando o limite acima.')}
+    <div class="m">Isto é uma conta de prazos, não recomendação de investimento. A escolha dos produtos é sua.</div></div>`:''}`;
 }
 function premissasAp(c,B,r){
   const n=v=>v==null?'':nf(v), d=v=>String(v).replace('.',',');
@@ -2256,7 +2289,7 @@ function mensalAp(c,r){
     ${item('− Dividendos dos FIIs','div')}${item('− Seguro-desemprego','seg')}
     ${ln('Você saca',y=>num(o[y].saque/o[y].n),'saca')}
     ${ln('Saque no ano',y=>num(o[y].saque),'noano')}</table>
-  <div class="m">Saque é o que precisa sair das aplicações. Dividendos e seguro não são garantidos; por isso os potes, em Onde guardar, cobrem o gasto inteiro.</div></div>`;
+  <div class="m">Saque é o que precisa sair do dinheiro líquido. Dividendos e seguro não são garantidos.</div></div>`;
 }
 // de onde vem o valor do Renda+ em dez/29
 function rendaAp(c,r,def){
@@ -2274,14 +2307,15 @@ const atualizaAp=()=>{if(view==='apos'&&!dlg.open&&!(document.activeElement?.tag
 function telaApos(){
   if(!S.inv||!S.pat){main.innerHTML='<div class="card">Carregando…</div>';return}
   const c=apCfg(), B=apBase(), r=apSim(c,B);
-  const tela={visao:visaoAp,meses:mesesAp,guardar:guardarAp,prem:premissasAp}[aposAba];
-  main.innerHTML=`<div class="apos"><div class="pills seg rolar apabas">${[['visao','Visão'],['meses','Mês a mês'],['guardar','Onde guardar'],['prem','Premissas']].map(([k,n])=>`<button type="button" data-apt="${k}" class="${aposAba===k?'on':''}">${n}</button>`).join('')}</div>${tela(c,B,r)}</div>`;
+  const tela={visao:visaoAp,meses:mesesAp,guardar:baldesAp,prem:premissasAp}[aposAba];
+  const w=main.querySelector('.apw'), rolagem=w?[w.scrollTop,w.scrollLeft]:null;
+  main.innerHTML=`<div class="apos ${aposAba==='meses'?'larga':''}"><div class="pills seg rolar apabas">${[['visao','Visão'],['meses','Mês a mês'],['guardar','Baldes'],['prem','Premissas']].map(([k,n])=>`<button type="button" data-apt="${k}" class="${aposAba===k?'on':''}">${n}</button>`).join('')}</div>${tela(c,B,r)}</div>`;
   const q=s=>main.querySelectorAll(s), muda=o=>{gravarAp({...apCfg(),...o});telaApos()};
   q('[data-apt]').forEach(b=>b.onclick=()=>{aposAba=b.dataset.apt;telaApos();scrollTo(0,0)});
   q('[data-apm]').forEach(b=>b.onclick=()=>{let m=somaMes(c.saida,+b.dataset.apm); if(m<'2027-01')m='2027-01'; if(m>AP_FIM)m=AP_FIM; muda({saida:m})});
-  q('[data-apk]').forEach(b=>b.onclick=()=>{const k=b.dataset.apk, v=b.dataset.v; muda({[k]:k==='tipo'||k==='fgtsMod'?v:k==='folga'?+v:v==='1'})});
+  q('[data-apk]').forEach(b=>b.onclick=()=>{const k=b.dataset.apk, v=b.dataset.av; muda({[k]:k==='tipo'||k==='fgtsMod'?v:k==='folga'?+v:v==='1'})});
   q('[data-apc]').forEach(b=>b.onclick=()=>{const [,o]=apCenarios(c)[+b.dataset.apc];if(o){muda(o);scrollTo(0,0)}});
-  q('[data-apd]').forEach(d=>d.ontoggle=()=>d.open?aposAbertos.add(d.dataset.apd):aposAbertos.delete(d.dataset.apd));
+  if(rolagem){const n=main.querySelector('.apw');if(n){n.scrollTop=rolagem[0];n.scrollLeft=rolagem[1]}}
   let pend=false; const redesenha=()=>setTimeout(()=>{if(pend&&view==='apos'&&!document.activeElement?.dataset?.api){pend=false;telaApos()}},60);
   const salva=o=>{gravarAp({...apCfg(),...o});pend=true;redesenha()};
   q('[data-api]').forEach(i=>{i.onblur=redesenha;i.onfocus=()=>i.type!=='month'&&i.select();i.onchange=()=>{const [k,y]=i.dataset.api.split('.'), t=i.value.trim();
