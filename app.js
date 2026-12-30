@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.138';
+const VERSAO='1.139';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -226,7 +226,7 @@ function render(){
   if(!posicionou&&view==='plan'&&S.lanc.length){posicionou=true;const m=mesVigente();if(m>=2&&m<=12){irMes(m);const w=$('.planw');posPlan=[w.scrollLeft,w.scrollTop]}}
   document.documentElement.style.setProperty('--capa-h',$('.capa').offsetHeight+'px');
   mesesTopo();
-  mostraDestaque();
+  mostraDestaque(); if(view!=='plan')saiConf(); $('#conf').hidden=view!=='plan'; pintaConf();
   const eq=$('#eqa'); eq.hidden=view!=='plan'; eq.classList.toggle('on',!!S.cfg.autoEq); eq.setAttribute('aria-pressed',!!S.cfg.autoEq); eq.title='Equalização automática '+(S.cfg.autoEq?'ligada':'desligada');
   agendarEq();
 }
@@ -583,6 +583,34 @@ function menuPagas(){
 function alternarFiltros(){filtrosAbertos=!filtrosAbertos;$('#filtros').hidden=!filtrosAbertos;marcaFiltro()}
 let posPlan=[0,0]; // onde a planilha estava antes de redesenhar
 let destaque=null; // {id, visto}: lançamento recém-feito
+// ---- modo conferência: marcar linhas para bater com a fatura
+let conferindo=false, confUlt=null, confMarcas=new Set(); try{confMarcas=new Set(JSON.parse(localStorage.getItem('conferidos')||'[]'))}catch{}
+const gravaMarcas=()=>{try{localStorage.setItem('conferidos',JSON.stringify([...confMarcas]))}catch{}};
+function pintaConf(){
+  document.querySelectorAll('.plan tr.item').forEach(t=>t.classList.toggle('conf',conferindo&&confMarcas.has(t.dataset.id)));
+  document.body.classList.toggle('conferindo',conferindo);
+  const b=$('#conf'), bar=$('#confbar'); b.textContent=conferindo?'✕ Sair':'✓ Conferir'; b.classList.toggle('on',conferindo); b.setAttribute('aria-pressed',conferindo);
+  bar.hidden=!conferindo; if(!conferindo)return;
+  const x=S.lanc.find(y=>y.id===confUlt); let txt='<b>Modo conferência</b><span>Toque na data ou no valor da linha para marcar.</span>';
+  if(x){
+    // a fatura é do cartão (ou da família de cartões) naquele mês
+    const chaveDe=y=>{const k=meio(y.meio);return y.tipo==='transf'?'transf':k&&ehCartao(k)?'fam:'+familia(k):'m:'+y.meio};
+    const c=chaveDe(x), l=S.lanc.filter(y=>y.mes===x.mes&&anoDe(y)===anoDe(x)&&chaveDe(y)===c&&!!y.sal===!!x.sal), m=l.filter(y=>confMarcas.has(y.id));
+    const soma_=q=>r2(-q.reduce((a,y)=>a+valorDe(y),0))||0, tot=soma_(l), mar=soma_(m), falta=r2(tot-mar);
+    const nomes=[...new Set(l.map(y=>meio(y.meio)?.nome))], nome=c==='transf'?'Transferências':c.startsWith('fam:')&&nomes.length>1?c.slice(4):nomes[0]||'—';
+    txt=`<b>${esc(nome)} · ${MES[x.mes-1].slice(0,3)}</b><span>Marcado <strong>${brl(mar)}</strong> de ${brl(tot)}</span><span class="${m.length===l.length?'ok':''}">${m.length===l.length?'✓ tudo marcado':`${m.length} de ${l.length} · falta ${brl(falta)}`}</span>`;
+  }
+  bar.innerHTML=`<div>${txt}</div>${confMarcas.size?'<button type="button" id="conflimpa">Limpar</button>':''}`;
+  const lp=$('#conflimpa'); if(lp)lp.onclick=e=>{e.stopPropagation();const antes=[...confMarcas];confMarcas.clear();confUlt=null;gravaMarcas();pintaConf();
+    aviso('Marcas apagadas',()=>{confMarcas=new Set(antes);gravaMarcas();pintaConf()})};
+}
+function saiConf(){if(!conferindo)return;conferindo=false;confUlt=null;pintaConf()}
+$('#conf').onclick=e=>{e.stopPropagation();conferindo=!conferindo;confUlt=null;pintaConf()};
+document.addEventListener('click',e=>{
+  if(!conferindo||view!=='plan'||Date.now()-engoleClique<350)return;
+  const tr=e.target.closest('.plan tr.item'); if(!tr||e.target.closest('button,[data-e],a,input'))return; // nome e ⋮ continuam editando
+  const id=tr.dataset.id; confMarcas.has(id)?confMarcas.delete(id):confMarcas.add(id); confUlt=id; gravaMarcas(); pintaConf();
+},true);
 function mostraDestaque(){
   if(!destaque||view!=='plan')return;
   const w=$('.planw'), tr=w?.querySelector(`tr.item[data-id="${destaque.id}"]`); if(!tr)return;
@@ -597,7 +625,7 @@ function lista(){
   const el=$('#lista'); if(!el)return; chavePlan=null; const antigo=$('.planw'), pos=antigo?[antigo.scrollLeft,antigo.scrollTop]:posPlan, f=norm(filtro);
   el.innerHTML=`<div class="planw"><table class="plan">${MES.map((_,i)=>corpoMes(i+1,f)).join('')}</table></div>`;
   const w=$('.planw');w.scrollLeft=pos[0];w.scrollTop=pos[1];
-  mostraDestaque();
+  mostraDestaque(); pintaConf();
 }
 function irMes(m){const w=$('.planw'),t=$('#m'+m);if(!w||!t)return;w.scrollTop+=t.getBoundingClientRect().top-w.getBoundingClientRect().top;w.scrollIntoView({block:'nearest'})}
 const curto=v=>Math.abs(v)>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(v).toLocaleString('pt-BR');
@@ -3131,5 +3159,5 @@ function lerConfig(txt){const o={};for(const[,k,v]of txt.matchAll(/["']?(\w+)["'
   }
   try{db=window.__DB||await firebase(cfg)}catch(e){main.textContent='Erro ao carregar o Firebase: '+e.message;return}
   db.iniciar(()=>{ if(!dlg.open&&!main.contains(document.activeElement?.matches('input,select')?document.activeElement:null))render(); else{ if(view==='plan')lista(); mesesTopo(); agendarEq(); } },
-    ()=>{usarTela(telaGeral);telaGuardada.innerHTML='';chavePlan=null;$('#add').hidden=true;$('#fora').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
+    ()=>{usarTela(telaGeral);telaGuardada.innerHTML='';chavePlan=null;$('#add').hidden=true;$('#fora').hidden=true;saiConf();$('#conf').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
 })();
