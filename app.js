@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.87';
+const VERSAO='1.88';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -659,8 +659,9 @@ function analisar(de){
         else series.push({id,src,x,cic:{bk:k.split('|').slice(0,4).join('|')+'#'+j,m0:x.mes,p0:maior,n},tipo:'parc',grupo:'duvida',motivo:`parou na ${maior}/${n}`,linhas:[{mes:x.mes,parcela:'',x}]});
       }else{
         const lin=todas.map(i=>({mes:i.x.mes,parcela:i.k+'/'+n,x:i.x}));
-        const anual=recDe({...x,parcela:''})==='anual'||ANUAL.test(norm(x.desc));
-        series.push({id,src,x,cic:{bk:k.split('|').slice(0,4).join('|')+'#'+j,m0:x.mes,p0:maior,n},tipo:'parc',grupo:anual?'auto':'fora',motivo:anual?`anual em ${n}x, repete as parcelas`:`parcelamento encerrado (${n}x)`,linhas:lin});
+        const imposto=ANUAL.test(norm(x.desc)), resto=!imposto&&Math.min(...todas.map(i=>i.k))>1;
+        const anual=imposto||(!resto&&recDe({...x,parcela:''})==='anual');
+        series.push({id:resto?id+'|resto':id,src,x,cic:{bk:k.split('|').slice(0,4).join('|')+'#'+j,m0:x.mes,p0:maior,n},tipo:'parc',grupo:anual?'auto':'fora',motivo:anual?`anual em ${n}x, repete as parcelas`:`parcelamento encerrado (${n}x)`,linhas:lin});
       }
     });
   }
