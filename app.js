@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.129';
+const VERSAO='1.130';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2024,7 +2024,7 @@ const anoMin=()=>anosMin().includes(minAno)?minAno:anoPadrao();
 // ---------- aposentadoria: da saída até dez/29, antes do Renda+ começar ----------
 const AP_FIM='2029-12';
 const AP_CL={livre:'Na hora',vence:'Vence em data',liquidar:'FII a vender',fii:'FII para renda',saida:'Sai na demissão',trava:'Só depois de 2029',renda:'Renda+ (2030)',cupom:'Paga cupom',fora:'Reserva à parte'};
-const AP_PAD={saida:'2027-02',tipo:'sem',folga:10,extra:0,guarda:null,renda:0,seguro:true,carroOn:true,carroV:null,carroM:null,mercado:null,fgtsMod:'aniv',jurosRenda:6,cupom:3,irPrev:15,prevAporte:null,fiiVendas:[],meta:500000,fiiDy:1.2,fiiDe:'2027-07',fiiAte:'2028-07',dest:{},ir:15,mesFgts:10,
+const AP_PAD={saida:'2027-02',tipo:'sem',folga:10,extra:0,guarda:null,renda:0,seguro:true,carroOn:true,carroV:null,carroM:null,mercado:null,fgtsMod:'aniv',jurosRenda:6,cupom:3,metaModo:'infl',irPrev:15,prevAporte:null,fiiVendas:[],meta:500000,fiiDy:1.2,fiiDe:'2027-07',fiiAte:'2028-07',dest:{},ir:15,mesFgts:10,
   juros:{2027:13,2028:11.5,2029:10.5},ipca:{2027:5.4,2028:4.1,2029:4},pontuais:[],cls:{}};
 const apCfg=()=>{const a=S.apos||{};return{...AP_PAD,...a,juros:{...AP_PAD.juros,...a.juros},ipca:{...AP_PAD.ipca,...a.ipca},pontuais:a.pontuais||[],fiiVendas:a.fiiVendas||[],cls:a.cls||{},dest:a.dest||{}}};
 const gravarAp=c=>{S.apos=c;return gravar([['set','meta/aposent',c]])};
@@ -2139,15 +2139,19 @@ function apSim(c,B){
   return{def,comp,prevIR,meses,resc,inicio,min,vendeu,falta,carroV,carroM,fim:{cx:u.cx,fii:fii+liq,cup,prev,venc:pico(venc),total:u.total,trava:pico(txs.trava),fora:pico(txs.fora),renda,fg}};
 }
 // quanto dá para gastar a mais sem faltar e ainda chegar em dez/29 com a reserva desejada
+const AP_METAS=[['infl','Hoje + inflação'],['hoje','Igual a hoje'],['valor','Outro valor']];
+// o dinheiro que o plano tem hoje, no mesmo critério do "quanto sobra" (sem Renda+, FGTS, travado e reserva à parte)
+const apHoje=r=>{const i=r.inicio;return r2(i.cx+i.fii+i.liq+i.prev+i.cup+i.venc.reduce((t,o)=>t+o.v,0))};
+const apAlvo=(c,r)=>c.metaModo==='valor'?c.meta:c.metaModo==='hoje'?apHoje(r):r2(apHoje(r)*r.def);
 function apFolga(c,B){
-  const serve=e=>{const r=apSim({...c,extra:e},B);return!r.falta&&r.fim.total>=c.meta};
+  const serve=e=>{const r=apSim({...c,extra:e},B);return!r.falta&&r.fim.total>=apAlvo(c,r)};
   if(!serve(c.extra))return 0; let a=c.extra,b=c.extra+2e5; for(let i=0;i<22;i++){const x=(a+b)/2; serve(x)?a=x:b=x} return Math.floor((a-c.extra)/100)*100;
 }
 const apMil=v=>v>=1e6?'R$ '+nf(v/1e6).replace(/,?0+$/,'')+' mi':'R$ '+Math.round(v/1000)+' mil';
 function apCenarios(c){
   return[['Seu plano',null],['Sair em jun/27',{saida:'2027-06'}],['Sair em dez/27',{saida:'2027-12'}],['Acordo com a empresa',{tipo:'acordo'}],['Pedido de demissão',{tipo:'pedido'}],
     c.fgtsMod==='aniv'?['FGTS em saque-rescisão',{fgtsMod:'resc'}]:['FGTS em saque-aniversário',{fgtsMod:'aniv'}],
-    ['Cenário apertado',{dy:.5,juros:Object.fromEntries(Object.entries(c.juros).map(([y,v])=>[y,v-3])),folga:c.folga+20},true]];
+    ['Cenário apertado',{fiiDy:.5,juros:Object.fromEntries(Object.entries(c.juros).map(([y,v])=>[y,v-3])),folga:c.folga+20},true]];
 }
 const apStatus=r=>r.falta?['ruim',`Falta dinheiro em ${rotMes(r.falta.m)}`]:r.vendeu?['alerta',`Chega, mas vendendo FII a partir de ${rotMes(r.vendeu.m)}`]:['bom','O dinheiro chega até dez/29'];
 const AP_TIPOS=[['sem','Demitido'],['acordo','Acordo'],['pedido','Peço demissão']];
@@ -2175,9 +2179,12 @@ function visaoAp(c,B,r){
   <div class="card aph ${cls}"><div class="selo">${cls==='bom'?'✓':cls==='alerta'?'!':'✕'} ${txt}</div>
     <small>Quanto sobra em dez/29</small><div class="grande">${inteiro(f.total)}</div>
     <div class="m">Depois de pagar todas as contas até lá: o dinheiro líquido, os FIIs e o que ainda não venceu. Renda+, FGTS e apartamento ficam fora. Em dinheiro de hoje: ${inteiro(f.total/def)}.</div>
+    <div class="apmeta"><small>Quero que sobre</small>${segAp('metaModo',AP_METAS,c.metaModo)}
+      ${linhaAp('Tenho hoje',inteiro(apHoje(r)),'mesmo critério: sem Renda+ e FGTS')}${linhaAp('Meta em dez/29',inteiro(apAlvo(c,r)),c.metaModo==='infl'?`hoje mais ${nf((def-1)*100)}% de inflação`:c.metaModo==='hoje'?'mesmo valor em reais; perde poder de compra':'valor que você definiu em Premissas')}
+      ${(d=>linhaAp(d<0?'Falta para a meta':'Passa da meta',(d<0?'−':'+')+inteiro(Math.abs(d)),'','tot '+(d<0?'neg':'pos')))(f.total-apAlvo(c,r))}</div>
     ${ya?linhaAp('Gasto por mês',inteiro((mm.gasto-pont)/mm.n),`Tudo o que sai: despesas mínimas, mercado, lazer e parcelas (média de ${ya}).`)
       +linhaAp('Saque por mês',inteiro(Math.max(0,mm.saque-pont)/mm.n),'A parte do gasto que sai do balde Selic. O resto é pago por dividendos, cupons, seguro e saque-aniversário.')
-      +linhaAp('Dá para gastar a mais',inteiro(folga)+'/mês',`Quanto caberia ALÉM do gasto acima, todo mês depois de sair, chegando em dez/29 com ${apMil(c.meta)}. Esse valor de chegada se escolhe em Premissas.`):'<div class="m">Neste cenário você trabalha até dez/29: não há o que sacar.</div>'}</div>
+      +linhaAp('Dá para gastar a mais',inteiro(folga)+'/mês',`Quanto caberia ALÉM do gasto acima, todo mês depois de sair, chegando em dez/29 com a meta de ${apMil(apAlvo(c,r))}.`):'<div class="m">Neste cenário você trabalha até dez/29: não há o que sacar.</div>'}</div>
   ${mensalAp(c,r)}
   <div class="card"><b>Como o seu dinheiro evolui</b><div class="m">Cada ponto é o fim de um mês.</div>${grafAp(r,c.saida)}
     <div class="apleg"><p><i class="c1"></i><span><b>Azul: todo o dinheiro do plano.</b> O líquido e o que ainda vai vencer.</span></p><p><i class="c2"></i><span><b>Dourada: só o líquido.</b> Selic e FIIs.</span></p><p><i class="c3"></i><span>A distância entre as duas é o que ainda está preso.</span></p></div></div>
@@ -2384,7 +2391,7 @@ function premissasAp(c,B,r){
   <div class="card"><b>Gastos depois de sair</b><div class="m">Essencial vem de Despesas Mínimas: ${[2027,2028,2029].map(y=>`${y} ${inteiro(B.custo[y])}`).join(' · ')} por mês.</div>
     <label>Folga sobre o essencial</label>${segAp('folga',[0,10,15,25].map(v=>[v,v+'%']),c.folga)}${campo('mercado','Mercado e lazer por mês (fora das Despesas Mínimas)',n(c.mercado),`placeholder="da planilha: ${inteiro(B.dia)}"`)}
     ${campo('extra','Gasto extra por mês (viagens, outros), em valores de hoje',n(c.extra||null),'placeholder="0,00"')}
-    ${campo('meta','Reserva que quero ter em dez/29',n(c.meta))}</div>
+    <label>Quanto quero que sobre em dez/29</label>${segAp('metaModo',AP_METAS,c.metaModo)}${c.metaModo==='valor'?campo('meta','Valor',n(c.meta)):`<div class="m">Meta: ${inteiro(apAlvo(c,r))}.</div>`}</div>
   <div class="card"><b>Entradas</b>${sn('carroOn','Vender o carro',c.carroOn)}${c.carroOn?campo('carroV','Valor do carro',n(r.carroV))+mes('carroM','Mês da venda',r.carroM):'<div class="m">Sem vender, inclua os custos do carro em Despesas Mínimas.</div>'}
     ${campo('fiiDy','Rendimento médio dos FIIs (% ao mês, sobre o saldo total)',d(c.fiiDy))}<div class="m">Sobre os ${inteiro(r.inicio.fii+r.inicio.liq)} de hoje, dá ${inteiro((r.inicio.fii+r.inicio.liq)*c.fiiDy/100)} por mês.</div>${campo('cupom','Cupom do Tesouro com juros semestrais (% do saldo, em jan e jul)',d(c.cupom))}${campo('irPrev','IR no resgate do VGBL (% sobre o rendimento)',d(c.irPrev))}${campo('prevAporte','Quanto do saldo de hoje do VGBL é aporte (opcional)',n(c.prevAporte),'placeholder="em branco: IR sobre tudo"')}${r.prevIR?`<div class="m">Resgate de ${inteiro(r.prevIR.bruto)}, IR de ${inteiro(r.prevIR.ir)}, entram ${inteiro(r.prevIR.bruto-r.prevIR.ir)}.</div>`:''}<label>Modalidade do FGTS</label>${segAp('fgtsMod',[['aniv','Saque-aniversário'],['resc','Saque-rescisão']],c.fgtsMod)}${c.fgtsMod==='aniv'?campo('mesFgts','Mês do saque-aniversário (1 a 12)',c.mesFgts)+'<div class="m">Na demissão sai só a multa. A volta ao saque-rescisão leva 25 meses para valer. Confira a sua modalidade no app FGTS.</div>':''}</div>
   <div class="card"><b>Juros e inflação</b><div class="apgr"><span></span><small>2027</small><small>2028</small><small>2029</small><span>Juros % a.a.</span>${[2027,2028,2029].map(y=>`<input data-api="juros.${y}" inputmode="decimal" value="${d(c.juros[y])}">`).join('')}<span>Inflação %</span>${[2027,2028,2029].map(y=>`<input data-api="ipca.${y}" inputmode="decimal" value="${d(c.ipca[y])}">`).join('')}</div>${campo('ir','Imposto sobre os juros e o cupom (%)',d(c.ir))}${campo('jurosRenda','Juro real do Renda+ (% ao ano, acima da inflação)',d(c.jurosRenda))}</div>
@@ -2443,7 +2450,7 @@ function telaApos(){
   const q=s=>main.querySelectorAll(s), muda=o=>{gravarAp({...apCfg(),...o});telaApos()};
   q('[data-apt]').forEach(b=>b.onclick=()=>{aposAba=b.dataset.apt;telaApos();scrollTo(0,0)});
   q('[data-apm]').forEach(b=>b.onclick=()=>{let m=somaMes(c.saida,+b.dataset.apm); if(m<'2027-01')m='2027-01'; if(m>AP_FIM)m=AP_FIM; muda({saida:m})});
-  q('[data-apk]').forEach(b=>b.onclick=()=>{const k=b.dataset.apk, v=b.dataset.av; muda({[k]:k==='tipo'||k==='fgtsMod'?v:k==='folga'?+v:v==='1'})});
+  q('[data-apk]').forEach(b=>b.onclick=()=>{const k=b.dataset.apk, v=b.dataset.av; muda({[k]:k==='tipo'||k==='fgtsMod'||k==='metaModo'?v:k==='folga'?+v:v==='1'})});
   q('[data-apc]').forEach(b=>b.onclick=()=>{const [,o]=apCenarios(c)[+b.dataset.apc];if(o){muda(o);scrollTo(0,0)}});
   if(rolagem){const n=main.querySelector('.apw');if(n){n.scrollTop=rolagem[0];n.scrollLeft=rolagem[1]}}
   let pend=false; const redesenha=()=>setTimeout(()=>{if(pend&&view==='apos'&&!document.activeElement?.dataset?.api){pend=false;telaApos()}},60);
