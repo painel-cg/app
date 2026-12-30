@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.134';
+const VERSAO='1.135';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2023,7 +2023,7 @@ const anosMin=()=>[...new Set([...anosDados(),ANO_MIN,ANO_MIN+1,ANO_MIN+2])].sor
 const anoMin=()=>anosMin().includes(minAno)?minAno:anoPadrao();
 // ---------- aposentadoria: da saída até dez/29, antes do Renda+ começar ----------
 const AP_FIM='2029-12';
-const AP_CL={livre:'Na hora',vence:'Vence em data',liquidar:'FII a vender',fii:'FII para renda',saida:'Sai na demissão',trava:'Só depois de 2029',renda:'Renda+ (2030)',cupom:'Paga cupom',fora:'Reserva à parte'};
+const AP_CL={livre:'Na hora',vence:'Vence em data',liquidar:'FII a vender',fii:'FII para renda',saida:'Sai na demissão',trava:'Só depois de 2029',renda:'Renda+ (2030)',cupom:'Paga cupom',fora:'Viagem e emergência'};
 const AP_PAD={saida:'2027-02',tipo:'sem',folga:10,extra:0,guarda:null,renda:0,seguro:true,carroOn:true,carroV:null,carroM:null,mercado:null,fgtsMod:'aniv',jurosRenda:6,cupom:3,metaModo:'infl',irPrev:15,prevAporte:null,fiiVendas:[],meta:500000,fiiDy:1.2,fiiDe:'2027-07',fiiAte:'2028-07',dest:{},ir:15,mesFgts:10,
   juros:{2027:13,2028:11.5,2029:10.5},ipca:{2027:5.4,2028:4.1,2029:4},pontuais:[],cls:{}};
 const apCfg=()=>{const a=S.apos||{};return{...AP_PAD,...a,juros:{...AP_PAD.juros,...a.juros},ipca:{...AP_PAD.ipca,...a.ipca},pontuais:a.pontuais||[],fiiVendas:a.fiiVendas||[],cls:a.cls||{},dest:a.dest||{}}};
@@ -2195,7 +2195,7 @@ function visaoAp(c,B,r){
     ${f.venc>.5?linhaAp('Aplicações ainda por vencer',inteiro(f.venc)):''}${f.cup>.5?linhaAp('Tesouro com juros semestrais',inteiro(f.cup),'paga cupom em jan e jul'):''}
     ${linhaAp('Renda+',inteiro(f.renda),`${inteiro(f.renda/def)} em dinheiro de hoje; passa a pagar por mês em jan/30`)}
     ${linhaAp('FGTS',inteiro(f.fg),r.fim.fg<1?'sacado na saída':c.fgtsMod==='aniv'?`fica retido; 3 anos fora da CLT liberam o saque (${+c.saida.slice(0,4)+3})`:'')}
-    ${f.trava>.5?linhaAp('Preso até depois de 2029',inteiro(f.trava),'aplicações com vencimento mais longo'):''}${f.fora>.5?linhaAp('Reserva à parte',inteiro(f.fora),'viagem e Nomad; não paga as contas do plano. Aportes de viagem só até a saída'):''}
+    ${f.trava>.5?linhaAp('Preso até depois de 2029',inteiro(f.trava),'aplicações com vencimento mais longo'):''}${f.fora>.5?linhaAp('Viagem e emergência',inteiro(f.fora),'inclui a Nomad; não paga as contas do plano. Aportes de viagem só até a saída'):''}
     ${ap?linhaAp('Apartamento',inteiro(ap),'valor de hoje'):''}${carro?linhaAp('Carro',inteiro(carro)):''}${linhaAp('Total',inteiro(total),'','tot')}</div>
   ${rendaAp(c,r,def)}
   <div class="card"><b>E se eu fizer diferente?</b><div class="m">Cada linha muda uma coisa no seu plano. À direita, quanto sobra em dez/29 (fora o Renda+) e a diferença para o seu plano. Toque para adotar.</div>${cen.map(([n,o,fixo],i)=>{const s=i?apSim({...c,...o},B):r,[k]=apStatus(s), d=s.fim.total-f.total;
@@ -2282,7 +2282,7 @@ function detalheAp(c,B,r,m,k){
   else if(k==='renda')h=balde(s.renda,'renda',nota(`Cresce ${pct(c.jurosRenda)} ao ano acima da inflação (estimativa).`));
   else if(k==='cx')h=T('Selic no fim',x.cx);
   else if(k==='fg')h=T(fim?'Saldo no fim':'Saldo no início do mês',s.fg)+movs()+nota(`Rende ${pct(S.fgts?.taxa??4)} ao ano.`);
-  else if(k==='psf'||k==='pcf'){const b=[['Selic e liquidez',s.cx],['FII a liquidar',s.liq],['FII manter',s.fii],['CDB 2027',s.cdb[2027]],['CDB 2028',s.cdb[2028]],['CDB 2029',s.cdb[2029]],['Travado',s.trava],['Previdência',s.prev],['Tesouro juros',s.cup],['Viagem e Nomad',s.fora],['Renda+',s.renda],...(k==='pcf'?[['FGTS',s.fg]]:[])].filter(a=>a[1]>.5);
+  else if(k==='psf'||k==='pcf'){const b=[['Selic e liquidez',s.cx],['FII a liquidar',s.liq],['FII manter',s.fii],['CDB 2027',s.cdb[2027]],['CDB 2028',s.cdb[2028]],['CDB 2029',s.cdb[2029]],['Travado',s.trava],['Previdência',s.prev],['Tesouro juros',s.cup],['Viagem e emergência',s.fora],['Renda+',s.renda],...(k==='pcf'?[['FGTS',s.fg]]:[])].filter(a=>a[1]>.5);
     h=b.map(a=>L(a[0],a[1])).join('')+T(tit+(k==='pcf'?' com FGTS':' sem FGTS'),b.reduce((t,a)=>t+a[1],0))}
   else if(k==='fixado'){if(l.fixado!==undefined)h=L('Plano fixado',l.fixado,'fim do mês, não muda')+L('Previsão de hoje',x.patr,'com as premissas atuais')+T('Diferença',x.patr-l.fixado);else h=nota('Toque em “Fixar este plano”, abaixo da tabela, para preencher esta coluna.')}
   abre(`${tit} · ${quando}`,h);
@@ -2316,7 +2316,7 @@ function mesesAp(c,B,r){
     ['s','aporte','Aporte Renda+','',l=>l.aporte,'f','apsai'],
     ['b','liq','FII a liquidar','',l=>l.s.liq],['b','fii','FII manter','',l=>l.s.fii],['b','c27','CDB 2027','',l=>l.s.cdb[2027]],['b','c28','CDB 2028','',l=>l.s.cdb[2028]],['b','c29','CDB 2029','',l=>l.s.cdb[2029]],
     ['b','trava','Travado','2030 em diante',l=>l.s.trava],['b','prev','Previdência','',l=>l.s.prev],['b','cx','Selic','e liquidez diária',l=>l.s.cx,'','apselic'],['b','tjs','Tesouro juros','semestrais',l=>l.s.cup],
-    ['b','fora','Viagem e Nomad','reserva à parte',l=>l.s.fora],['b','renda','Renda+','',l=>l.s.renda],['b','psf','Patrimônio','sem FGTS',l=>sf(l.s),'','appat'],['b','fg','FGTS','',l=>l.s.fg],['b','pcf','Patrimônio','com FGTS',l=>sf(l.s)+l.s.fg,'','appat'],
+    ['b','fora','Viagem e emergência','reserva à parte',l=>l.s.fora],['b','renda','Renda+','',l=>l.s.renda],['b','psf','Patrimônio','sem FGTS',l=>sf(l.s),'','appat'],['b','fg','FGTS','',l=>l.s.fg],['b','pcf','Patrimônio','com FGTS',l=>sf(l.s)+l.s.fg,'','appat'],
     ['n','fixado','Plano fixado',c.ref?.v===2?'não mexer (fim do mês)':'fixe abaixo',l=>l.fixado,'','apfixo']
   ].filter(q=>!['cup','aporte','tjs','prev'].includes(q[1])||tem(q[4])||linhas.some(l=>q[0]==='b'&&l.mov[q[1]]));
   apTab={linhas,cols};
@@ -2372,7 +2372,7 @@ function baldesAp(c,B,r){
     ${linhaAp('🏢 FIIs de renda',inteiro(v('fii')),'Ficam aplicados; só os dividendos caem no líquido.')}
     ${v('cupom')>.5?linhaAp('📅 Paga cupom',inteiro(v('cupom')),'Tesouro com juros semestrais. O cupom cai na Selic; o título só é vendido se faltar.'):''}
     ${linhaAp('🗓 Só a partir de 2030',inteiro(v('renda')+v('trava')),'Renda+ e o que vence depois de dez/29.')}
-    ${linhaAp('✈️ À parte',inteiro(v('fora')),'Viagem e Nomad. Fora das contas do plano.')}</div>
+    ${linhaAp('✈️ Viagem e emergência',inteiro(v('fora')),'Inclui a Nomad. Fora das contas do plano.')}</div>
   <div class="card"><b>Quando vence ou vende, para onde vai</b><div class="m">Toque para escolher o balde de destino. Selic é o padrão, como na sua planilha.</div>
     ${anos.map(y=>`<div class="apan">${y}</div>${ev.filter(e=>e[0].startsWith(y)).map(([m,n,q,id,d,ult,tipo])=>`<div class="apq"><i>${MES[+m.slice(5)-1].slice(0,3)}</i><span>${esc(n)}</span><b>${inteiro(q)}</b></div>${pílulas(id,d,ult,tipo)}`).join('')}`).join('')}
     <div class="apan">2030 em diante</div>
