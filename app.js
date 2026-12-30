@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.97';
+const VERSAO='1.98';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1695,6 +1695,8 @@ async function atualizaIpca(){
   }catch{ipcaFalhou=true}
   if(view==='testcfg'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaTestCfg();
 }
+const irTest=(v,txt)=>`<div class="tacoes"><button type="button" class="pri" data-ir-test="${v}">${txt}</button></div>`;
+const ligaIrTest=()=>main.querySelectorAll('[data-ir-test]').forEach(b=>b.onclick=e=>{e.stopPropagation();abrirPagina(b.dataset.irTest);scrollTo(0,0)});
 const semTest=()=>{main.innerHTML=`<div class="card"><b>Testamento</b><p class="m">Carregue o arquivo testamento.json que te enviei. Os nomes e percentuais ficam só no seu banco de dados.</p><input type="file" id="tarq" accept=".json"></div>`;$('#tarq').onchange=e=>importar(e.target.files[0])};
 function resultadoTest(){
   const r=calcTest(), real=n=>inteiro(n), c=S.test;
@@ -1711,13 +1713,14 @@ function telaTestCfg(){
   const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
     ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
-  main.innerHTML=`<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
+  main.innerHTML=`${irTest('testfim','Ver o texto final →')}<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
   <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?`<input type="range" min="0" max="100" step="5" value="${r.pct[g[0]]}" data-tr="${i}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${x}">${r.pct[x]}%</b></span>`).join('')}</div>`:`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}</div>`}).join('')}</div>
   <div class="card"><b>Cenário: quem está vivo</b><div class="m">Toque para simular a falta de alguém.</div><div class="pills seg tviv">${c.pessoas.map(p=>pill(`data-tp="${p.id}"`,tvivo(p.id),esc(p.curto))).join('')}</div>
     ${c.pessoas.filter(p=>p.papel==='filho').map(p=>`<label>Nome completo do filho</label><input data-tn="${p.id}" value="${esc(p.nome)}">`).join('')}</div>
   <div class="card"><b>Bens</b><div class="m">Regime do casamento (confira na certidão)</div><div class="pills seg rolar">${[['parcial','Comunhão parcial'],['universal','Comunhão universal'],['separacao','Separação total']].map(([k,n])=>pill(`data-trg="${k}"`,c.regime===k,n)).join('')}</div>${c.bens.map(bem).join('')}</div>
   ${c.alertas?.length?`<div class="card"><b>Furos encontrados no seu texto</b><ol class="tal">${c.alertas.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>`:''}`;
+  ligaIrTest();
   const muda=()=>{gravarTest();telaTestCfg()}, q=s=>main.querySelectorAll(s);
   q('[data-tr]').forEach(e=>e.oninput=()=>{const r=c.regras[e.dataset.tr],g=Object.keys(r.pct);r.pct={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${e.dataset.tr}-${x}"]`).textContent=r.pct[x]+'%');$('#tres').innerHTML=resultadoTest();gravarTest()});
   q('[data-tp]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.vivos={...c.vivos,[e.dataset.tp]:!tvivo(e.dataset.tp)};muda()});
@@ -1758,10 +1761,11 @@ function textoTest(){
 function telaTestFim(){
   if(!S.test?.pessoas)return semTest();
   const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['curador','Curador dos menores'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)'],['t1','Testemunha 1 (nome e CPF)'],['t2','Testemunha 2 (nome e CPF)'],['t3','Testemunha 3 (nome e CPF)']];
-  main.innerHTML=`<div class="card tavisa"><b>Antes de valer</b><ol class="tal"><li>Este texto é uma minuta. Peça a revisão de um advogado.</li><li>Só vale assinado em papel, por você e 3 testemunhas, ou lavrado em cartório (testamento público, o mais seguro).</li><li>Testemunhas não podem ser beneficiárias nem cônjuge ou parente delas.</li><li>Não pode haver campo em branco nem rasura.</li></ol></div>
+  main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Antes de valer</b><ol class="tal"><li>Este texto é uma minuta. Peça a revisão de um advogado.</li><li>Só vale assinado em papel, por você e 3 testemunhas, ou lavrado em cartório (testamento público, o mais seguro).</li><li>Testemunhas não podem ser beneficiárias nem cônjuge ou parente delas.</li><li>Não pode haver campo em branco nem rasura.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
   <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
   <div class="card" id="folha">${textoTest()}</div>`;
+  ligaIrTest();
   main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=textoTest()});
   $('#tcop').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText($('#folha').innerText);avisar('Texto copiado.')}catch{avisar('Não consegui copiar.')}};
   $('#timp').onclick=async e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n&&!await confirmar(`Faltam ${n} campos (em amarelo). Imprimir assim mesmo, só como rascunho? Para assinar, preencha todos.`))return;setTimeout(()=>print(),300)};
