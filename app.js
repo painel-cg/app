@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.98';
+const VERSAO='1.99';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -185,7 +185,7 @@ function abrirPagina(v){
   const m=v.match(/^(\d{4})-(.+)$/); if(m)return abrirAno(+m[1],m[2]);
   if(PAGINAS[v])return abrirAno(anoPadrao(),v);
   view=v;menu(false);render();
-  if(v==='testcfg')atualizaIpca();
+  if(v==='testcfg'||v==='testfim')atualizaIpca();
 }
 let anoInicial=false;
 // alerta flutuante quando a tela é de um ano que não é o corrente
@@ -1636,11 +1636,19 @@ async function aplicarPatrimonio(d){
 }
 // ---------- testamento ----------
 // nomes, bens e percentuais ficam no banco (meta/testamento), nunca no código
-let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',matricula:'',testamenteiro:'',curador:'',t1:'',t2:'',t3:'',data:''}; // só para imprimir: não é salvo
+let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',matricula:'',testamenteiro:'',data:''};
+let testValores=false; // só para imprimir: não é salvo
 const gravarTest=()=>{clearTimeout(testTempo);testTempo=setTimeout(()=>gravar([['set','meta/testamento',S.test]]),700)};
 async function aplicarTestamento(d){
-  if(S.test?.pessoas&&!await confirmar('Substituir a configuração do testamento pela do arquivo?'))return;
-  S.test=d.cfg; await gravar([['set','meta/testamento',S.test]]); render(); avisar('Testamento carregado.'); atualizaIpca();
+  const a=S.test;
+  if(a?.pessoas&&!await confirmar('Atualizar o testamento com o arquivo? Seus percentuais, valores e ajustes dos bens são mantidos.'))return;
+  const n=d.cfg;
+  if(a?.pessoas){
+    for(const k of ['valores','saldoCorte','vivos','regime','ipca','ipcaAte','terceiro'])if(a[k]!==undefined)n[k]=a[k];
+    n.regras=n.regras.map(r=>{const v=a.regras.find(o=>o.com.join()===r.com.join()&&o.sem.join()===r.sem.join());return v?{...r,pct:v.pct}:r});
+    n.bens=n.bens.map(b=>{const v=a.bens.find(o=>o.id===b.id);return v?{...b,...(v.ordem&&!b.clausula?{ordem:v.ordem}:{}),...(v.comum!==undefined?{comum:v.comum}:{})}:b});
+  }
+  S.test=n; await gravar([['set','meta/testamento',S.test]]); render(); avisar('Testamento carregado.'); atualizaIpca();
 }
 const tvivo=id=>S.test.vivos?.[id]!==false;
 const tpes=id=>S.test.pessoas.find(p=>p.id===id);
@@ -1693,7 +1701,7 @@ async function atualizaIpca(){
     const ipca=Math.round((fator-1)*10000)/100, ate=l.at(-1).data.slice(3); ipcaFalhou=false;
     if(S.test.ipca!==ipca||S.test.ipcaAte!==ate){S.test.ipca=ipca;S.test.ipcaAte=ate;gravarTest()}
   }catch{ipcaFalhou=true}
-  if(view==='testcfg'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaTestCfg();
+  if(!dlg.open&&!main.contains(document.activeElement?.closest?.('input'))){if(view==='testcfg')telaTestCfg();else if(view==='testfim')telaTestFim()}
 }
 const irTest=(v,txt)=>`<div class="tacoes"><button type="button" class="pri" data-ir-test="${v}">${txt}</button></div>`;
 const ligaIrTest=()=>main.querySelectorAll('[data-ir-test]').forEach(b=>b.onclick=e=>{e.stopPropagation();abrirPagina(b.dataset.irTest);scrollTo(0,0)});
@@ -1741,8 +1749,9 @@ function textoTest(){
   const G=g=>esc(tgrupo(g).nome), AO=g=>(tgrupo(g).a||'ao')+' '+G(g), DE=g=>(tgrupo(g).de||'do')+' '+G(g), ordem=o=>o.map((g,i)=>(i?'na falta de todos os anteriores, ':'')+AO(g)).join('; ');
   const cl=(t,...p)=>`<h3>${t}</h3>${p.map(x=>`<p>${x}</p>`).join('')}`;
   const outros=c.bens.filter(b=>b.fonte!=='inv');
-  return `<h2>TESTAMENTO PARTICULAR</h2>
-  <p>Eu, ${esc(c.testador)}, ${lac(d.nac,'nacionalidade')}, ${lac(d.prof,'profissão')}, portador do RG nº ${lac(d.rg,'RG')}, inscrito no CPF sob o nº ${lac(d.cpf,'CPF')}, residente e domiciliado em ${lac(d.end,'endereço completo')}, casado com ${nm(conj.id)} sob o regime ${regime} desde ${dt(c.casamento)}, em pleno gozo das minhas faculdades mentais e livre de qualquer coação, faço este testamento particular, na forma do art. 1.876 do Código Civil.</p>
+  const mn=c.menor, grupoCur=m=>e_(m.map(nm)), terceiro=lac(c.terceiro||'','nome do terceiro curador');
+  return `<h2>TESTAMENTO</h2><p style="text-align:center">Declaração de última vontade</p>
+  <p>Eu, ${esc(c.testador)}, ${lac(d.nac,'nacionalidade')}, ${lac(d.prof,'profissão')}, portador do RG nº ${lac(d.rg,'RG')}, inscrito no CPF sob o nº ${lac(d.cpf,'CPF')}, residente e domiciliado em ${lac(d.end,'endereço completo')}, casado com ${nm(conj.id)} sob o regime ${regime} desde ${dt(c.casamento)}, em pleno gozo das minhas faculdades mentais e livre de qualquer coação, declaro neste documento a minha última vontade quanto à partilha dos meus bens.</p>
   ${cl('1. Revogação','Revogo todos os testamentos e documentos de partilha que fiz anteriormente.')}
   ${cl('2. Família',`Declaro que sou casado com ${nm(conj.id)}${filhos.length?`, que tenho como descendente ${e_(filhos.map(p=>nm(p.id)))}`:''}${filhos.length?'':', que não tenho filhos nem dependentes'}${pais.length?` e que são meus pais ${e_(pais.map(p=>nm(p.id)))}`:''}.`)}
   ${cl('3. Meação e legítima',`A meação sobre os bens comuns pertence exclusivamente a ${nm(conj.id)}, por direito próprio, e não aos seus descendentes. Ela não integra esta disposição e abrange os bens adquiridos durante o casamento, os rendimentos dos investimentos e o que foi poupado do salário no período.`,`Este testamento não pretende reduzir a legítima dos herdeiros necessários (arts. 1.845 e 1.846). O que aqui for atribuído a herdeiro necessário serve primeiro para compor a sua legítima, e o excedente sai da parte disponível. Se as disposições ultrapassarem a parte disponível, serão reduzidas proporcionalmente (arts. 1.967 e 1.968).`)}
@@ -1752,21 +1761,44 @@ function textoTest(){
     ...(c.regime==='parcial'?[`Para esta partilha, o saldo existente em ${dt(c.corte)}, véspera do casamento, corrigido pelo IPCA até o meu falecimento, é bem particular meu (se o saldo existente for menor, considera-se o existente). O que exceder esse valor é bem comum: metade cabe a ${nm(conj.id)} como meação, e a outra metade, que é minha, segue as mesmas proporções abaixo.`]:[]),
     ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))};`))}
   ${cl('7. Demais bens e falta de beneficiários','Os bens não mencionados serão partilhados segundo a ordem de vocação hereditária da lei.','Faltando todos os beneficiários indicados, a herança segue a ordem de vocação hereditária (art. 1.829).')}
-  ${cl('8. Menores',`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${lac(d.curador,'nome do curador especial')}, que nomeio curador especial (art. 1.733, § 2º).`)}
+  ${cl('8. Beneficiário menor',mn?`O único beneficiário menor de idade é ${mn.rotulo} ${nm(mn.id)}. Enquanto for menor, o que ele receber será administrado por ${mn.curadores.map((k,i)=>(i?'na falta, por ':'')+grupoCur(k.m)).join('; ')}; se todos eles faltarem, por ${terceiro}. Nomeio-os, nessa ordem, curadores especiais (art. 1.733, § 2º).`:`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${terceiro}, que nomeio curador especial (art. 1.733, § 2º).`)}
   ${cl('9. Testamenteiro',`Nomeio testamenteiro ${lac(d.testamenteiro,'nome do testamenteiro')}, a quem caberá cumprir estas disposições.`)}
-  ${cl('10. Encerramento','Este documento foi impresso sem rasuras nem espaços em branco, lido por mim em voz alta na presença de três testemunhas e por todos assinado.')}
-  <p>${esc(c.cidade)}, ${lac(d.data,'data da assinatura')}.</p><p class="ass">______________________________<br>${esc(c.testador)} (testador)</p>
-  ${[d.t1,d.t2,d.t3].map((t,i)=>`<p class="ass">______________________________<br>Testemunha ${i+1}: ${lac(t,'nome e CPF')}</p>`).join('')}`;
+  ${cl('10. Pedido à minha família','Quero que este documento seja cumprido mesmo que eu não o tenha registrado em cartório. Peço à minha família e a todos os beneficiários que façam valer o que está escrito aqui, inclusive formalizando por acordo entre si, no inventário, tudo o que a lei não garantir por si só.')}
+  <p>${esc(c.cidade)}, ${lac(d.data,'data da assinatura')}.</p><p class="ass">______________________________<br>${esc(c.testador)}</p>`;
 }
+// valores de hoje em cada situação do item 6 (só informativo)
+function anexoTest(){
+  const c=S.test, conj=c.pessoas.find(p=>p.papel==='conjuge'), salvo=c.vivos, gn=g=>esc(tgrupo(g).nome), curto={apto:'apartamento',carro:'carro',praia:'praia',outros:'outros bens',inv:'investimentos'};
+  const membros=g=>tgrupo(g).camadas.flatMap(k=>k.m);
+  let html='';
+  c.regras.forEach((r,i)=>{
+    const comConj=r.com.some(g=>membros(g).includes(conj.id));
+    for(const semConj of comConj?[false,true]:[false]){
+      const vivos={}; r.sem.forEach(g=>membros(g).forEach(id=>vivos[id]=false)); if(semConj)vivos[conj.id]=false;
+      c.vivos=vivos; let x; try{x=calcTest()}finally{c.vivos=salvo}
+      const det=id=>{const l=x.bens.map(b=>[curto[b.b.id]||b.b.nome,b.quem.filter(q=>q[0]===id).reduce((s,q)=>s+q[1],0)]).filter(q=>q[1]>.5).map(([n,v])=>`${n} ${inteiro(v)}`);const me=x.linhas.find(y=>y.id===id)?.me;if(me)l.unshift('meação '+inteiro(me));return l.join(' · ')};
+      const difere=x.falta>.5;
+      const faltam=[...(semConj?[esc(tcurto(conj.id))]:[]),...r.sem.map(gn)];
+      html+=`<h3>${String.fromCharCode(97+i)}) ${faltam.length?`Faltando: ${faltam.join(', ')}`:'Todos vivos'}</h3>
+      <table class="ttab"><tr><th></th><th>Pelo texto</th>${difere?'<th>Se a lei for exigida</th>':''}</tr>${x.linhas.map(y=>`<tr><th>${esc(tcurto(y.id))}<small>${det(y.id)}</small></th><td>${inteiro(y.texto)}</td>${difere?`<td>${inteiro(y.lei)}</td>`:''}</tr>`).join('')}</table>`;
+    }
+  });
+  return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. Informativo: não faz parte das disposições. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
+}
+const folhaTest=()=>textoTest()+(testValores?anexoTest():'');
 function telaTestFim(){
   if(!S.test?.pessoas)return semTest();
-  const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['curador','Curador dos menores'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)'],['t1','Testemunha 1 (nome e CPF)'],['t2','Testemunha 2 (nome e CPF)'],['t3','Testemunha 3 (nome e CPF)']];
-  main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Antes de valer</b><ol class="tal"><li>Este texto é uma minuta. Peça a revisão de um advogado.</li><li>Só vale assinado em papel, por você e 3 testemunhas, ou lavrado em cartório (testamento público, o mais seguro).</li><li>Testemunhas não podem ser beneficiárias nem cônjuge ou parente delas.</li><li>Não pode haver campo em branco nem rasura.</li></ol></div>
+  const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)']];
+  main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Atenção</b><ol class="tal"><li>Sem testemunhas e sem cartório, a lei não trata este papel como testamento. A família pode cumpri-lo por acordo, mas ninguém é obrigado.</li><li>Para obrigar, o caminho é o testamento público em cartório.</li><li>Peça a revisão de um advogado.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
   <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
-  <div class="card" id="folha">${textoTest()}</div>`;
+  <div class="pills seg"><button type="button" data-tval="0" class="${testValores?'':'on'}">Só o texto</button><button type="button" data-tval="1" class="${testValores?'on':''}">Com valores</button></div>
+  <div class="card"><label>Terceiro curador (se os indicados faltarem)</label><input id="tter" value="${esc(S.test.terceiro||'')}" placeholder="Nome completo"></div>
+  <div class="card" id="folha">${folhaTest()}</div>`;
+  main.querySelectorAll('[data-tval]').forEach(b=>b.onclick=e=>{e.stopPropagation();testValores=b.dataset.tval==='1';telaTestFim()});
+  $('#tter').oninput=e=>{S.test.terceiro=e.target.value.trim();$('#folha').innerHTML=folhaTest();gravarTest()};
   ligaIrTest();
-  main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=textoTest()});
+  main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=folhaTest()});
   $('#tcop').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText($('#folha').innerText);avisar('Texto copiado.')}catch{avisar('Não consegui copiar.')}};
   $('#timp').onclick=async e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n&&!await confirmar(`Faltam ${n} campos (em amarelo). Imprimir assim mesmo, só como rascunho? Para assinar, preencha todos.`))return;setTimeout(()=>print(),300)};
 }
