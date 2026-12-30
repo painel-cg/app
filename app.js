@@ -1,12 +1,13 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.105';
+const VERSAO='1.106';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
 const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dlg');
 const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const brl=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const F_BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}), F_NF=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), F_INT=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const brl=v=>F_BRL.format(v||0);
 const money=v=>`<span class="${v<-.004?'neg':''}">${brl(v)}</span>`;
 // o banco devolve os campos em outra ordem: comparar sem depender dela evita regravar sem parar
 const igual=(a,b)=>{const c=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);return c(a)===c(b)};
@@ -246,7 +247,7 @@ function dataLinha(x){
 // AAAA-MM-DD, para ordenar (compras antigas vêm antes)
 function chaveData(x){const l=dataLinha(x);if(l.full)return l.full.split('/').reverse().join('-');const[d,m]=l.t.split('/');return `${anoDe(x)}-${m}-${d}`}
 const negativas=o=>S.cfg.contas.filter(c=>(o[c.id]||0)<-.004).map(c=>c.nome);
-const nf=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nf=v=>F_NF.format(v);
 const cel=v=>`<td class="v ${v<-.004?'neg':v>.004?'pos':''}">${Math.abs(v)<.004?'':nf(v)}</td>`;
 const nCol=()=>S.cfg.contas.length+6;
 const linhaSaldo=(nome,o,cls)=>{const neg=negativas(o);return `<tr class="saldo ${cls}"><th>${neg.length?`<span class="alerta" title="Negativo: ${esc(neg.join(', '))}">⚠</span> `:''}${nome}</th><td></td>${S.cfg.contas.map(c=>`<td class="v ${o[c.id]<-.004?'ruim':''}">${nf(o[c.id]||0)}</td>`).join('')}<td class="v ${soma(o)<-.004?'ruim':''}">${nf(soma(o))}</td><td></td><td></td><td></td></tr>`};
@@ -561,7 +562,7 @@ function lista(){
 }
 function irMes(m){const w=$('.planw'),t=$('#m'+m);if(!w||!t)return;w.scrollTop+=t.getBoundingClientRect().top-w.getBoundingClientRect().top;w.scrollIntoView({block:'nearest'})}
 const curto=v=>Math.abs(v)>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(v).toLocaleString('pt-BR');
-const inteiro=v=>Math.round(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const inteiro=v=>F_INT.format(Math.round(v));
 const kpi=(rotulo,valor,extra='',cls='')=>`<div class="kpi"><small>${rotulo}</small><b class="${cls}">${valor}</b>${extra?`<span>${extra}</span>`:''}</div>`;
 // colunas com zero no meio; rótulo em cada barra
 function barras(valores,cores,rotulos,fmt=curto,W=360){
@@ -2385,7 +2386,7 @@ async function firebase(cfg){
   const ref=p=>F.doc(fs,base+'/'+p);
   return {
     iniciar(entrou,saiu){Au.onAuthStateChanged(auth,u=>{offs.forEach(f=>f());offs=[];if(!u)return saiu();base='users/'+u.uid;
-      S.servidor=false;const got={},pronto=k=>{got[k]=1;if(Object.keys(got).length===3)entrou()};
+      S.servidor=false;const got={};let espera=0;const pronto=k=>{got[k]=1;if(Object.keys(got).length===3&&!espera)espera=setTimeout(()=>{espera=0;entrou()},40)};
       const erro=e=>{main.innerHTML=`<div class="card">Sem acesso ao banco: ${esc(e.message)}<p>Confira as regras do Firestore (LEIA-ME, passo 3).</p><button id="s2">Sair</button></div>`;$('#s2').onclick=()=>Au.signOut(auth)};
       offs=[F.onSnapshot(ref('meta/config'),d=>{if(d.exists())S.cfg=d.data();pronto('c')},erro),
         F.onSnapshot(ref('meta/saldos'),d=>{S.saldos=d.data()||{};pronto('s')},erro),
@@ -2397,7 +2398,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
         F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();if(view==='fgts')telaFgts()},erro),
         F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};if(view==='invest'&&!dlg.open)telaInvest()},erro),
-        F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{S.lanc=q.docs.map(d=>d.data());S.servidor||=!q.metadata.fromCache;pronto('l')},erro)];
+        F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{const antes=S.servidor;S.servidor||=!q.metadata.fromCache;if(got.l&&antes===S.servidor&&!q.docChanges().length)return;S.lanc=q.docs.map(d=>d.data());pronto('l')},erro)];
     })},
     async batch(ops){ // Firestore limita 500 operações por lote
       const ps=[];
