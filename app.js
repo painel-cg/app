@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.123';
+const VERSAO='1.124';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -212,7 +212,7 @@ function render(){
   $('#menu').insertAdjacentHTML('beforeend',`<div class="sec">Tema</div><div class="temas">${TEMAS.map(([k,n,c])=>`<button data-tema-op="${k}" class="${tema===k?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
@@ -2021,6 +2021,250 @@ async function aplicarMinimas(d){
 }
 const anosMin=()=>[...new Set([...anosDados(),ANO_MIN,ANO_MIN+1,ANO_MIN+2])].sort();
 const anoMin=()=>anosMin().includes(minAno)?minAno:anoPadrao();
+// ---------- aposentadoria: da saída até dez/29, antes do Renda+ começar ----------
+const AP_FIM='2029-12';
+const AP_CL={livre:'Na hora',vence:'Vence em data',liquidar:'FII a vender',fii:'FII para renda',saida:'Sai na demissão',trava:'Só depois de 2029',renda:'Renda+ (2030)',fora:'Reserva à parte'};
+const AP_PAD={saida:'2027-02',tipo:'sem',folga:10,extra:0,guarda:null,renda:0,seguro:true,carroOn:true,carroV:null,carroM:null,mercado:null,saude:0,fgtsMod:'aniv',meta:500000,dy:.8,vendeAte:'2027-12',ir:15,mesFgts:10,
+  juros:{2027:13,2028:11.5,2029:10.5},ipca:{2027:5.4,2028:4.1,2029:4},pontuais:[],cls:{}};
+const apCfg=()=>{const a=S.apos||{};return{...AP_PAD,...a,juros:{...AP_PAD.juros,...a.juros},ipca:{...AP_PAD.ipca,...a.ipca},pontuais:a.pontuais||[],cls:a.cls||{}}};
+const gravarAp=c=>{S.apos=c;return gravar([['set','meta/aposent',c]])};
+function classeAuto(x){
+  const vm=(x.venc||'').slice(0,7);
+  if(x.tipo==='Renda+'||/renda ?(\+|mais)/i.test(x.nome))return'renda';
+  if(/previd/i.test(x.nome))return'saida';
+  if(x.tipo==='Viagem'||/viagem/i.test(x.nome)||(S.viagem&&doViagem(x))||/nomad/i.test(x.inst))return'fora';
+  if(x.tipo==='FII'||/\bFII\b/.test(x.nome))return/liquidar|vender/i.test(x.nome)?'liquidar':'fii';
+  if(/tesouro|^tes |^td /i.test(x.nome))return'livre';
+  if(vm>AP_FIM)return'trava';
+  return vm?'vence':'livre';
+}
+const classeAp=(c,x)=>c.cls[x.id]||classeAuto(x);
+const difMes=(a,b)=>dist(a,b);
+// o que não muda entre os cenários: despesas essenciais por ano, poupança da planilha e parcelas já assumidas
+function apBase(){
+  const k=ultimoFechado(), custo={}, guarda={}, parc={};
+  for(const y of [2027,2028,2029])custo[y]=r2(despesasAno(y).filter(d=>d.on).reduce((s,d)=>s+d.valor,0)+extrasMin(y).reduce((s,e)=>s+r2(e.val*e.vz/12),0));
+  for(const x of S.lanc){
+    const m=anoDe(x)+'-'+String(x.mes).padStart(2,'0'), cat=x.cat||'';
+    if(/^poupan/i.test(cat)){if(!/viagem/i.test((x.sub||'')+' '+x.desc))guarda[m]=r2((guarda[m]||0)-valorDe(x))}
+    else if(x.parcela&&!x.pago&&/^(viage|compras)/i.test(cat)&&!/mercado/i.test(x.sub||'')&&valorDe(x)<0)parc[m]=r2((parc[m]||0)-valorDe(x));
+  }
+  const g=Object.entries(guarda).filter(([m])=>m.startsWith('2027')), media=g.length?r2(g.reduce((s,[,v])=>s+v,0)/g.length):0;
+  const ja=new Set(despesasAno(2027).filter(d=>d.on).map(d=>d.k)); let dia=0;
+  for(const x of S.lanc){
+    if(x.tipo!=='mov'||anoDe(x)!==2027||!(/restaurante|lazer/i.test(x.cat||'')||/mercado/i.test((x.cat||'')+' '+(x.sub||''))))continue;
+    const nome=String(x.desc||'').replace(/\s*\(?\d+\s*(\/\s*\d+)?\)?\s*$/,'').trim()||x.desc; if(!ja.has(semAcento(nome))&&valorDe(x)<0)dia-=valorDe(x);
+  }
+  return{k,custo,guarda,parc,media,dia:r2(dia/12)};
+}
+function apResc(c){
+  const k=ultimoFechado(), mm=contaMulta(), meses=Math.max(0,difMes(k,c.saida)), baseMulta=(mm?saldoEm(mm,k):0)+depFgts()*.4*meses;
+  const r=rescisao(c.saida,baseMulta); let {aviso,liq13,multa,dep}=r;
+  if(c.tipo==='acordo'){aviso=r2(aviso/2);multa=r2(multa/2)}
+  if(c.tipo==='pedido'){const f=r.d13?Math.max(0,r.d13-r.bruto*2/12)/r.d13:0; liq13=r2(liq13*f); dep=r2(r.d13*f*.08); aviso=0; multa=0}
+  return{aviso,liq13,multa,dep,total:r2(aviso+liq13+multa)};
+}
+function apSim(c,B){
+  const k=B.k, saida=c.saida, depois=somaMes(saida,1), carroM=c.carroM||somaMes(saida,2), carroV=c.carroV??mercado('carro');
+  let cx=0, fii=0, liq=0, prev=0, trava=0, renda=0, fora=0, apPrev=0; const venc=[], txs={trava:[],fora:[]};
+  for(const x of ativos()){
+    if(x.inst==='FGTS')continue;
+    const v=saldoEm(x,k), cl=classeAp(c,x), vm=(x.venc||'').slice(0,7), tx=x.tx||0;
+    if(cl==='vence'&&vm&&vm>k){if(v>.5)venc.push({nome:x.nome,inst:x.inst,m:vm,v,tx})}
+    else if(cl==='livre'||cl==='vence')cx+=v;
+    else if(cl==='fii')fii+=v; else if(cl==='liquidar')liq+=v;
+    else if(cl==='saida'){prev+=v; const u=Object.keys(x.ap||{}).filter(m=>x.ap[m]>0).sort().pop(); apPrev+=x.apM||(u?x.ap[u]:0)}
+    else if(cl==='renda')renda+=v;
+    else{const o=cl==='trava'?txs.trava:txs.fora; o.push({v,tx})}
+  }
+  const inicio={cx,fii,liq,prev,venc:venc.map(o=>({...o}))};
+  const tf=contaFgts(); let fg=tf?saldoEm(tf,k):0; const dep=depFgts(), rf=Math.pow(1+(S.fgts?.taxa??4)/100,1/12)-1;
+  const resc=apResc(c), meses=[]; let min=null, vendeu=null, falta=null, idx=1;
+  const pico=o=>o.reduce((s,a)=>s+a.v,0);
+  for(let m=somaMes(k,1);m<=AP_FIM;m=somaMes(m,1)){
+    const y=+m.slice(0,4), emp=m<=saida, itens=[], notas=[];
+    if(m.endsWith('-01')&&y>2027)idx*=1+c.ipca[y]/100;
+    const ent=(n,v)=>{if(v>.5){itens.push([n,v]);cx+=v}}, sai=(n,v)=>{if(v>.5){itens.push([n,-v]);cx-=v}};
+    const rend=cx>0?cx*(Math.pow(1+c.juros[y]/100,1/12)-1)*(1-c.ir/100):0; cx+=rend;
+    for(let i=venc.length-1;i>=0;i--){const o=venc[i]; o.v*=1+o.tx*(1-c.ir/100); if(o.m<=m){cx+=o.v;notas.push(`Vence ${o.nome}: ${inteiro(o.v)}`);venc.splice(i,1)}}
+    for(const o of [...txs.trava,...txs.fora])o.v*=1+o.tx;
+    renda*=Math.pow((1+c.ipca[y]/100)*1.06,1/12);
+    if(prev){prev*=1.008; if(emp)prev+=apPrev}
+    ent('Dividendos dos FIIs',(fii+liq)*c.dy/100);
+    if(liq>.5){const n=m<=c.vendeAte?difMes(m,c.vendeAte)+1:1, v=liq/n; liq-=v; cx+=v; notas.push(`Venda de FII: ${inteiro(v)}`)}
+    fg*=1+rf; if(emp)fg+=dep;
+    if(emp){
+      ent('Guardado do salário',c.guarda??B.guarda[m]??B.media);
+      if(c.renda){renda+=c.renda;sai('Aporte no Renda+',c.renda)}
+      const pc=B.parc[m]; if(pc&&c.guarda!==null)notas.push('Parcelas pagas pelo salário');
+    }
+    if(m===depois){fg+=resc.dep; ent('Aviso prévio',resc.aviso); ent('13º proporcional',resc.liq13); ent('Multa do FGTS',resc.multa); if(prev){ent('Previdência da empresa',prev);prev=0}
+      if(c.fgtsMod==='resc'&&c.tipo!=='pedido'){const q=fg*(c.tipo==='acordo'?.8:1); fg-=q; ent('Saque do FGTS na saída',q)}}
+    if(c.tipo==='sem'&&c.seguro){const n=difMes(depois,m); if(n>=1&&n<=SEGURO.parcelas)ent(`Seguro-desemprego ${n}/${SEGURO.parcelas}`,SEGURO.valor)}
+    if(c.carroOn&&m===carroM)ent('Venda do carro',carroV);
+    if(c.fgtsMod==='aniv'&&+m.slice(5)===+c.mesFgts&&fg>0){const q=saqueFgts(fg); fg-=q; ent('Saque-aniversário do FGTS',q)}
+    for(const p of c.pontuais)if(p.m===m){p.v>0?ent(p.n,p.v):sai(p.n,-p.v)}
+    if(!emp){
+      sai('Despesas essenciais',r2(B.custo[y]*(1+c.folga/100)));
+      sai('Mercado e lazer',r2((c.mercado??B.dia)*idx));
+      sai('Plano de saúde',r2(c.saude*idx));
+      sai('Gasto extra',r2(c.extra*idx));
+      sai('Parcelas já assumidas',B.parc[m]||0);
+    }
+    if(cx<0){
+      let precisa=-cx; const a=Math.min(precisa,liq); liq-=a; precisa-=a; cx+=a;
+      const b=Math.min(precisa,fii); if(b>.5){fii-=b;cx+=b;vendeu??={m,v:0};vendeu.v+=b;notas.push(`Vende FII para cobrir: ${inteiro(b)}`)}
+      if(cx<-.5){falta??={m,v:0};falta.v=-cx}
+    }
+    const total=cx+pico(venc)+liq+fii+prev;
+    if(!emp&&(!min||cx<min.v))min={m,v:cx};
+    meses.push({m,emp,itens,notas,rend,cx,total,entra:itens.filter(i=>i[1]>0).reduce((s,i)=>s+i[1],0),sai:-itens.filter(i=>i[1]<0).reduce((s,i)=>s+i[1],0)});
+  }
+  const u=meses[meses.length-1]||{cx,total:cx};
+  return{meses,resc,inicio,min,vendeu,falta,carroV,carroM,fim:{cx:u.cx,fii:fii+liq,prev,venc:pico(venc),total:u.total,trava:pico(txs.trava),fora:pico(txs.fora),renda,fg}};
+}
+// quanto dá para gastar a mais sem faltar e ainda chegar em dez/29 com a reserva desejada
+function apFolga(c,B){
+  const serve=e=>{const r=apSim({...c,extra:e},B);return!r.falta&&r.fim.total>=c.meta};
+  if(!serve(c.extra))return 0; let a=c.extra,b=c.extra+2e5; for(let i=0;i<22;i++){const x=(a+b)/2; serve(x)?a=x:b=x} return Math.floor((a-c.extra)/100)*100;
+}
+const apMil=v=>v>=1e6?'R$ '+nf(v/1e6).replace(/,?0+$/,'')+' mi':'R$ '+Math.round(v/1000)+' mil';
+function apCenarios(c){
+  return[['Seu plano',null],['Sair em jun/27',{saida:'2027-06'}],['Sair em dez/27',{saida:'2027-12'}],['Acordo com a empresa',{tipo:'acordo'}],['Pedido de demissão',{tipo:'pedido'}],
+    c.fgtsMod==='aniv'?['FGTS em saque-rescisão',{fgtsMod:'resc'}]:['FGTS em saque-aniversário',{fgtsMod:'aniv'}],
+    c.saude?['Sem pagar plano de saúde',{saude:0}]:['Plano de saúde a R$ 4 mil',{saude:4000}],
+    ['Cenário apertado',{dy:.5,juros:Object.fromEntries(Object.entries(c.juros).map(([y,v])=>[y,v-3])),folga:c.folga+20,saude:c.saude||4000},true]];
+}
+const apStatus=r=>r.falta?['ruim',`Falta dinheiro em ${rotMes(r.falta.m)}`]:r.vendeu?['alerta',`Chega, mas vendendo FII a partir de ${rotMes(r.vendeu.m)}`]:['bom','O dinheiro chega até dez/29'];
+const AP_TIPOS=[['sem','Demitido'],['acordo','Acordo'],['pedido','Peço demissão']];
+let aposAba='visao', aposAbertos=new Set();
+const segAp=(chave,lista,atual)=>`<div class="pills seg rolar">${lista.map(([k,n])=>`<button type="button" data-apk="${chave}" data-v="${k}" class="${String(k)===String(atual)?'on':''}">${n}</button>`).join('')}</div>`;
+const linhaAp=(r,v,sub='',cls='')=>`<div class="apl ${cls}"><span>${r}${sub?`<small>${sub}</small>`:''}</span><b>${v}</b></div>`;
+function grafAp(r,saida){
+  const l=r.meses; if(l.length<2)return'';
+  const W=360,H=130,max=Math.max(1,...l.map(x=>x.total)), X=i=>4+i*(W-8)/(l.length-1), Y=v=>H-18-Math.max(0,v)/max*(H-34);
+  const linha=f=>l.map((x,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(f(x)).toFixed(1)}`).join('');
+  const is=l.findIndex(x=>x.m===saida);
+  return`<svg class="apg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dinheiro do plano mês a mês">
+  <path d="${linha(x=>x.total)}L${X(l.length-1)} ${H-18}L${X(0)} ${H-18}Z" class="at"/><path d="${linha(x=>x.total)}" class="lt"/><path d="${linha(x=>x.cx)}" class="lc"/>
+  ${is>=0?`<line x1="${X(is)}" x2="${X(is)}" y1="12" y2="${H-18}" class="ls"/><text x="${X(is)+3}" y="11">saída</text>`:''}
+  ${l.map((x,i)=>x.m.endsWith('-01')?`<text x="${X(i)}" y="${H-5}">${x.m.slice(0,4)}</text>`:'').join('')}
+  <text x="${W-4}" y="${Y(l[l.length-1].total)-4}" text-anchor="end">${inteiro(l[l.length-1].total)}</text></svg>
+  <div class="m aleg"><i class="c1"></i>Dinheiro do plano <i class="c2"></i>Disponível na hora</div>`;
+}
+function visaoAp(c,B,r){
+  const [cls,txt]=apStatus(r), f=r.fim, def=(1+c.ipca[2027]/100)*(1+c.ipca[2028]/100)*(1+c.ipca[2029]/100), folga=apFolga(c,B);
+  const ap=mercado('imovel'), carro=c.carroOn?0:r.carroV, total=f.total+f.trava+f.fora+f.renda+f.fg+ap+carro;
+  const y1=+somaMes(c.saida,1).slice(0,4), custo=(B.custo[Math.min(y1,2029)]||0)*(1+c.folga/100)+(c.mercado??B.dia)+c.saude+c.extra;
+  const cen=apCenarios(c);
+  return`<div class="card apsai"><div class="apst"><button type="button" data-apm="-1" aria-label="Um mês antes">‹</button><span><small>Último mês de trabalho</small><b>${rotMes(c.saida)}</b></span><button type="button" data-apm="1" aria-label="Um mês depois">›</button></div>${segAp('tipo',AP_TIPOS,c.tipo)}</div>
+  <div class="card aph ${cls}"><div class="selo">${cls==='bom'?'✓':cls==='alerta'?'!':'✕'} ${txt}</div>
+    <small>Em dez/29 você ainda tem, fora o Renda+</small><div class="grande">${inteiro(f.total)}</div><div class="m">equivale a ${inteiro(f.total/def)} em dinheiro de hoje</div>
+    <div class="apk2"><div><small>Custo por mês</small><b>${inteiro(custo)}</b><i>depois de sair</i></div><div><small>Pode gastar a mais</small><b>${inteiro(folga)}</b><i>por mês, chegando com ${apMil(c.meta)}</i></div><div><small>Mês mais apertado</small><b>${r.min?inteiro(r.min.v):'—'}</b><i>${r.min?rotMes(r.min.m)+' · na hora':''}</i></div></div>${c.saude?'':'<button type="button" class="apav" data-apt="prem">⚠ Falta o plano de saúde. Informe o valor em Premissas ›</button>'}</div>
+  <div class="card">${grafAp(r,c.saida)}</div>
+  <div class="card"><b>Patrimônio em dez/29</b>
+    ${linhaAp('Disponível na hora',inteiro(f.cx))}${f.fii>.5?linhaAp('FIIs',inteiro(f.fii),'renda de '+inteiro(f.fii*c.dy/100)+' por mês'):''}
+    ${linhaAp('Renda+',inteiro(f.renda),'passa a pagar em jan/30')}${linhaAp('FGTS',inteiro(f.fg),r.fim.fg<1?'sacado na saída':c.fgtsMod==='aniv'?`retido; 3 anos fora da CLT liberam o saque (${+c.saida.slice(0,4)+3})`:'')}
+    ${f.trava>.5?linhaAp('Travado até depois de 2029',inteiro(f.trava)):''}${f.fora>.5?linhaAp('Reserva à parte',inteiro(f.fora),'não entra na conta mensal'):''}
+    ${ap?linhaAp('Apartamento',inteiro(ap),'valor de hoje'):''}${carro?linhaAp('Carro',inteiro(carro)):''}${linhaAp('Total',inteiro(total),'','tot')}</div>
+  <div class="card"><b>E se…</b><div class="m">Toque em um cenário para adotá-lo.</div>${cen.map(([n,o,fixo],i)=>{const s=i?apSim({...c,...o},B):r,[k]=apStatus(s), d=s.fim.total-f.total;
+    return`<button type="button" class="apc ${k}" data-apc="${i}" ${!i||fixo?'disabled':''}><i></i><span>${n}<small>${s.falta?'falta em '+rotMes(s.falta.m):s.vendeu?'vende FII em '+rotMes(s.vendeu.m):'não falta'}</small></span><b>${inteiro(s.fim.total)}${i&&Math.abs(d)>1?`<small class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</small>`:''}</b></button>`}).join('')}
+    <div class="m">Cenário apertado: FII rendendo 0,5% ao mês, juros 3 pontos menores, gastos essenciais 20% maiores e plano de saúde.</div></div>`;
+}
+const apReal=(c,m)=>r2(ativos().filter(x=>x.inst!=='FGTS'&&['livre','vence','liquidar','fii','saida'].includes(classeAp(c,x))).reduce((s,x)=>s+saldoEm(x,m),0));
+function mesesAp(c,B,r){
+  const ref=c.ref?.m||{}, passados=Object.keys(ref).filter(m=>m<=B.k).sort();
+  const hist=passados.length?`<div class="card"><b>Previsto × real</b><div class="m">Dinheiro do plano no fim de cada mês já fechado em Investimentos.</div>${passados.map(m=>{const v=apReal(c,m), d=v-ref[m];return linhaAp(rotMes(m),inteiro(v),`previsto ${inteiro(ref[m])} · <span class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${inteiro(Math.abs(d))}</span>`)}).join('')}</div>`:'';
+  const anos=[...new Set(r.meses.map(x=>x.m.slice(0,4)))];
+  return`<div class="card"><b>Para acompanhar</b><div class="m">${c.ref?`Plano fixado em ${c.ref.em.split('-').reverse().join('/')}. A cada mês fechado em Investimentos, o real aparece ao lado do previsto.`:'Fixe o plano atual para comparar, mês a mês, o previsto com o que aconteceu.'}</div><button type="button" class="pri" id="apfix">${c.ref?'Fixar de novo com os números atuais':'📌 Fixar este plano'}</button></div>${hist}
+  ${anos.map(y=>{const l=r.meses.filter(x=>x.m.startsWith(y)), e=l.reduce((s,x)=>s+x.entra,0), s=l.reduce((t,x)=>t+x.sai,0);
+  return`<div class="card apano"><div class="apah"><b>${y}</b><span><i class="pos">+${inteiro(e)}</i><i class="neg">−${inteiro(s)}</i></span></div>
+  ${l.map(x=>`<details class="apmes ${x.m===c.saida?'saida':''}" data-apd="${x.m}" ${aposAbertos.has(x.m)?'open':''}><summary><span class="mn">${MES[+x.m.slice(5)-1].slice(0,3)}${x.m===c.saida?'<em>saída</em>':''}</span>
+    <span class="fl">${x.entra?`<i class="pos">+${inteiro(x.entra)}</i>`:''}${x.sai?`<i class="neg">−${inteiro(x.sai)}</i>`:''}</span><b class="${x.cx<0?'neg':''}">${inteiro(x.cx)}</b></summary>
+    <div>${x.itens.map(([n,v])=>linhaAp(esc(n),(v<0?'−':'+')+inteiro(Math.abs(v)),'',v<0?'s':'e')).join('')}${x.rend>.5?linhaAp('Juros do que está na hora','+'+inteiro(x.rend),'','e'):''}${x.notas.map(n=>`<p>↳ ${esc(n)}</p>`).join('')}${linhaAp('Disponível na hora',inteiro(x.cx),'','tot')}${linhaAp('Dinheiro do plano',inteiro(x.total),'com FIIs e o que ainda vai vencer')}</div></details>`).join('')}</div>`}).join('')}
+  <div class="m">O número à direita é o que fica disponível na hora no fim do mês.</div>`;
+}
+function guardarAp(c,B,r){
+  const ini=r.inicio, depois=somaMes(c.saida,1);
+  const janelas=[[depois,somaMes(c.saida,12)],[somaMes(c.saida,13),somaMes(c.saida,24)],[somaMes(c.saida,25),AP_FIM]].filter(([a,b])=>a<=AP_FIM&&b>=a).map(([a,b])=>[a,b>AP_FIM?AP_FIM:b]);
+  const antes=ini.venc.filter(o=>o.m<=depois).reduce((s,o)=>s+o.v,0);
+  let livre=ini.cx+antes, total=0;
+  const potes=janelas.map(([a,b],i)=>{
+    const g=r.meses.filter(x=>x.m>=a&&x.m<=b).reduce((s,x)=>s+x.sai,0); total+=g;
+    const tem=i?ini.venc.filter(o=>o.m>janelas[i-1][0]&&o.m<=a).reduce((s,o)=>s+o.v,0):0;
+    const precisa=Math.max(0,g-tem), usa=Math.min(precisa,livre), falta=precisa-usa; livre-=usa;
+    const acao=!i?(falta<1?`Deixe <b>${inteiro(g)}</b> em liquidez diária. Você já tem.`:`Deixe <b>${inteiro(usa)}</b> em liquidez diária; os outros ${inteiro(falta)} saem da rescisão.`)
+      :precisa<1?'Já está coberto pelo que vence nesse intervalo.'
+      :`Aplique <b>${inteiro(precisa)}</b> em algo que vença até <b>${rotMes(a)}</b>.${falta>1?` Hoje há ${inteiro(usa)} livres; o resto vem da rescisão.`:''}`;
+    return`<div class="apdg"><i>${i+1}</i><div><b>${rotMes(a)} a ${rotMes(b)}</b>${linhaAp('Contas do período',inteiro(g))}${i?linhaAp('Já vence a tempo',inteiro(tem)):''}<div class="apac">${acao}</div></div></div>`}).join('');
+  const porAno={}; for(const o of ini.venc)(porAno[o.m.slice(0,4)]??=[]).push(o);
+  const hoje=ini.cx+ini.venc.reduce((s,o)=>s+o.v,0)+ini.liq+ini.fii+ini.prev;
+  return`<div class="card aph bom"><small>Para pagar as contas até ${rotMes(AP_FIM)}, separe</small><div class="grande">${inteiro(total)}</div><div class="m">${janelas.length} potes, um para cada período. Não conta com dividendos, seguro ou FGTS: o que entrar é folga.</div>
+    <div class="apreg">${livre>1?`Depois dos potes ainda ficam <b>${inteiro(livre)}</b> livres hoje, além dos FIIs e dos outros vencimentos. Esse dinheiro não tem data de uso antes de 2030.`:'O que está livre hoje fica todo nos potes.'}</div></div>
+  <div class="card"><b>Os potes</b>${potes}<div class="m">Os valores mudam sozinhos quando você muda as premissas. Quando um CDB vencer, reaplique respeitando a data do pote.</div></div>
+  <div class="card"><b>Onde o dinheiro está hoje</b><div class="m">Saldos de ${rotMes(B.k)}, de Investimentos.</div>
+    ${linhaAp('Disponível na hora',inteiro(ini.cx),'Tesouro, liquidez diária, caixinhas')}
+    ${Object.entries(porAno).sort().map(([y,l])=>linhaAp('Vence em '+y,inteiro(l.reduce((s,o)=>s+o.v,0)),l.sort((a,b)=>a.m.localeCompare(b.m)).map(o=>`${rotMes(o.m)} ${esc(o.nome)} (${inteiro(o.v)})`).join('<br>'))).join('')}
+    ${ini.liq>.5?linhaAp('FIIs a vender',inteiro(ini.liq),'vendidos aos poucos até '+rotMes(c.vendeAte)):''}${ini.fii>.5?linhaAp('FIIs para renda',inteiro(ini.fii)):''}${ini.prev>.5?linhaAp('Previdência da empresa',inteiro(ini.prev),'entra na saída'):''}${linhaAp('Total',inteiro(hoje),'sem Renda+, FGTS e reservas à parte','tot')}</div>
+  <div class="card"><b>Para escolher cada aplicação</b>
+    ${linhaAp('Liquidez diária','','Resgata quando quiser. É o lugar do pote 1.')}
+    ${linhaAp('Com vencimento','','Só serve se vencer até a data do pote. Sair antes pode não ser possível ou dar perda.')}
+    ${linhaAp('FII','','Renda mensal sem garantia, e o preço oscila. Não conte com ele para uma data certa.')}
+    <div class="m">Isto é uma conta de prazos, não recomendação de investimento. A escolha dos produtos é sua.</div></div>`;
+}
+function premissasAp(c,B,r){
+  const n=v=>v==null?'':nf(v), d=v=>String(v).replace('.',',');
+  const campo=(k,rot,v,extra='')=>`<label>${rot}</label><input data-api="${k}" inputmode="decimal" value="${v}" ${extra}>`;
+  const mes=(k,rot,v)=>`<label>${rot}</label><input data-api="${k}" type="month" min="2027-01" max="${AP_FIM}" value="${v}">`;
+  const sn=(k,rot,v)=>`<label>${rot}</label>${segAp(k,[[1,'Sim'],[0,'Não']],v?1:0)}`;
+  const g27=B.media, res=r.resc, ln=ativos().filter(x=>x.inst!=='FGTS'&&saldoEm(x,B.k)>.5).sort((a,b)=>saldoEm(b,B.k)-saldoEm(a,B.k));
+  return`<div class="card"><b>Trabalho</b>${mes('saida','Último mês trabalhando',c.saida)}<label>Como saio</label>${segAp('tipo',AP_TIPOS,c.tipo)}
+    ${campo('guarda','Quanto guardo por mês enquanto trabalho',n(c.guarda),`placeholder="da planilha (média ${inteiro(g27)})"`)}${campo('renda','Disso, vai para o Renda+ por mês',n(c.renda||null),'placeholder="0,00"')}
+    <div class="apres">${linhaAp('Aviso prévio',inteiro(res.aviso))}${linhaAp('13º proporcional líquido',inteiro(res.liq13))}${linhaAp('Multa do FGTS',inteiro(res.multa))}${linhaAp('Rescisão em dinheiro',inteiro(res.total),'sem férias, consideradas em dia','tot')}</div>
+    ${c.tipo==='sem'?sn('seguro','Contar com seguro-desemprego',c.seguro)+'<div class="m">A lei exige não ter renda própria suficiente para se manter. Com as suas aplicações, ele pode ser negado.</div>':''}</div>
+  <div class="card"><b>Gastos depois de sair</b><div class="m">Essencial vem de Despesas Mínimas: ${[2027,2028,2029].map(y=>`${y} ${inteiro(B.custo[y])}`).join(' · ')} por mês.</div>
+    <label>Folga sobre o essencial</label>${segAp('folga',[0,10,15,25].map(v=>[v,v+'%']),c.folga)}${campo('mercado','Mercado e lazer por mês (fora das Despesas Mínimas)',n(c.mercado),`placeholder="da planilha: ${inteiro(B.dia)}"`)}
+    ${campo('saude','Plano de saúde por mês',n(c.saude||null),'placeholder="0,00"')}<div class="m">Se você paga parte do plano da empresa hoje, a Lei 9.656 permite mantê-lo de 6 a 24 meses pagando o valor integral. Vale perguntar ao RH.</div>
+    ${campo('extra','Gasto extra por mês (viagens, outros), em valores de hoje',n(c.extra||null),'placeholder="0,00"')}
+    ${campo('meta','Reserva que quero ter em dez/29',n(c.meta))}</div>
+  <div class="card"><b>Entradas</b>${sn('carroOn','Vender o carro',c.carroOn)}${c.carroOn?campo('carroV','Valor do carro',n(r.carroV))+mes('carroM','Mês da venda',r.carroM):'<div class="m">Sem vender, inclua os custos do carro em Despesas Mínimas.</div>'}
+    ${campo('dy','Dividendo dos FIIs (% ao mês)',d(c.dy))}${mes('vendeAte','Vender os “FII a vender” até',c.vendeAte)}<label>Modalidade do FGTS</label>${segAp('fgtsMod',[['aniv','Saque-aniversário'],['resc','Saque-rescisão']],c.fgtsMod)}${c.fgtsMod==='aniv'?campo('mesFgts','Mês do saque-aniversário (1 a 12)',c.mesFgts)+'<div class="m">Na demissão sai só a multa. A volta ao saque-rescisão leva 25 meses para valer. Confira a sua modalidade no app FGTS.</div>':''}</div>
+  <div class="card"><b>Juros e inflação</b><div class="apgr"><span></span><small>2027</small><small>2028</small><small>2029</small><span>Juros % a.a.</span>${[2027,2028,2029].map(y=>`<input data-api="juros.${y}" inputmode="decimal" value="${d(c.juros[y])}">`).join('')}<span>Inflação %</span>${[2027,2028,2029].map(y=>`<input data-api="ipca.${y}" inputmode="decimal" value="${d(c.ipca[y])}">`).join('')}</div>${campo('ir','Imposto sobre os juros (%)',d(c.ir))}</div>
+  <div class="card"><b>Entradas e gastos pontuais</b>${c.pontuais.map((p,i)=>`<div class="apl"><span>${esc(p.n)}<small>${rotMes(p.m)}</small></span><b class="${p.v<0?'neg':'pos'}">${p.v<0?'−':'+'}${inteiro(Math.abs(p.v))}</b><button type="button" class="apx" data-apx="${i}" aria-label="Excluir">✕</button></div>`).join('')}
+    <label>Descrição</label><input id="apn" placeholder="ex.: reforma"><label>Valor</label><input id="apv" inputmode="decimal" placeholder="0,00"><label>Mês</label><input id="apm" type="month" min="2027-01" max="${AP_FIM}"><div class="pills seg" id="aps"><button type="button" class="on" data-s="-1">Gasto</button><button type="button" data-s="1">Entrada</button></div><button type="button" class="pri" id="apad">+ Incluir</button></div>
+  <div class="card"><b>Papel de cada aplicação</b><div class="m">Toque para mudar.</div>${ln.map(x=>`<button type="button" class="apa" data-apa="${x.id}"><span>${esc(x.nome)}<small>${esc(x.inst)} · ${inteiro(saldoEm(x,B.k))}</small></span><em>${AP_CL[classeAp(c,x)]}</em></button>`).join('')}</div>
+  <button type="button" id="apzera">↺ Voltar às premissas iniciais</button>`;
+}
+const atualizaAp=()=>{if(view==='apos'&&!dlg.open&&!(document.activeElement?.tagName==='INPUT'&&main.contains(document.activeElement)))telaApos()};
+function telaApos(){
+  if(!S.inv||!S.pat){main.innerHTML='<div class="card">Carregando…</div>';return}
+  const c=apCfg(), B=apBase(), r=apSim(c,B);
+  const tela={visao:visaoAp,meses:mesesAp,guardar:guardarAp,prem:premissasAp}[aposAba];
+  main.innerHTML=`<div class="apos"><div class="pills seg rolar apabas">${[['visao','Visão'],['meses','Mês a mês'],['guardar','Onde guardar'],['prem','Premissas']].map(([k,n])=>`<button type="button" data-apt="${k}" class="${aposAba===k?'on':''}">${n}</button>`).join('')}</div>${tela(c,B,r)}</div>`;
+  const q=s=>main.querySelectorAll(s), muda=o=>{gravarAp({...apCfg(),...o});telaApos()};
+  q('[data-apt]').forEach(b=>b.onclick=()=>{aposAba=b.dataset.apt;telaApos();scrollTo(0,0)});
+  q('[data-apm]').forEach(b=>b.onclick=()=>{let m=somaMes(c.saida,+b.dataset.apm); if(m<'2027-01')m='2027-01'; if(m>AP_FIM)m=AP_FIM; muda({saida:m})});
+  q('[data-apk]').forEach(b=>b.onclick=()=>{const k=b.dataset.apk, v=b.dataset.v; muda({[k]:k==='tipo'||k==='fgtsMod'?v:k==='folga'?+v:v==='1'})});
+  q('[data-apc]').forEach(b=>b.onclick=()=>{const [,o]=apCenarios(c)[+b.dataset.apc];if(o){muda(o);scrollTo(0,0)}});
+  q('[data-apd]').forEach(d=>d.ontoggle=()=>d.open?aposAbertos.add(d.dataset.apd):aposAbertos.delete(d.dataset.apd));
+  let pend=false; const redesenha=()=>setTimeout(()=>{if(pend&&view==='apos'&&!document.activeElement?.dataset?.api){pend=false;telaApos()}},60);
+  const salva=o=>{gravarAp({...apCfg(),...o});pend=true;redesenha()};
+  q('[data-api]').forEach(i=>{i.onblur=redesenha;i.onfocus=()=>i.type!=='month'&&i.select();i.onchange=()=>{const [k,y]=i.dataset.api.split('.'), t=i.value.trim();
+    let v=i.type==='month'?(t||null):t===''?null:lerValor(t.replace('%',''));
+    if(t!==''&&v===null)return telaApos();
+    if(y)return salva({[k]:{...apCfg()[k],[y]:v??AP_PAD[k][y]}});
+    if(v===null&&!['guarda','carroV','carroM','mercado'].includes(k))v=AP_PAD[k];
+    if(k==='mesFgts')v=Math.min(12,Math.max(1,Math.round(v)));
+    salva({[k]:v})}});
+  const fix=$('#apfix'); if(fix)fix.onclick=()=>{const m={[B.k]:apReal(c,B.k)};for(const x of r.meses)m[x.m]=r2(x.total);const antes=c.ref||null;muda({ref:{em:new Date().toISOString().slice(0,10),m}});aviso('Plano fixado',()=>muda({ref:antes}))};
+  q('[data-apx]').forEach(b=>b.onclick=()=>muda({pontuais:c.pontuais.filter((_,i)=>i!==+b.dataset.apx)}));
+  q('#aps button').forEach(b=>b.onclick=()=>q('#aps button').forEach(o=>o.classList.toggle('on',o===b)));
+  const ad=$('#apad'); if(ad)ad.onclick=()=>{const n=$('#apn').value.trim(), v=lerValor($('#apv').value), m=$('#apm').value, s=+$('#aps .on').dataset.s;if(!n||!v||!m)return aviso('Preencha descrição, valor e mês');muda({pontuais:[...c.pontuais,{n,m,v:s*v}].sort((a,b)=>a.m.localeCompare(b.m))})};
+  q('[data-apa]').forEach(b=>b.onclick=()=>{const x=ativos().find(a=>a.id===b.dataset.apa);
+    dlg.innerHTML=`<div class="topo"><h2>${esc(x.nome)}</h2><button type="button" data-no>✕</button></div><div class="m">Que papel tem no plano?</div><div class="pills aprol">${Object.entries(AP_CL).map(([k,n])=>`<button type="button" data-cl="${k}" class="${classeAp(c,x)===k?'on':''}">${n}</button>`).join('')}</div>`;
+    dlg.querySelector('[data-no]').onclick=()=>dlg.close(); dlg.querySelectorAll('[data-cl]').forEach(o=>o.onclick=()=>{dlg.close();muda({cls:{...c.cls,[x.id]:o.dataset.cl}})}); dlg.showModal()});
+  const z=$('#apzera'); if(z)z.onclick=async()=>{if(await confirmar('Voltar todas as premissas da aposentadoria ao início? O plano fixado é mantido.'))muda({...AP_PAD,ref:c.ref||null})};
+}
 function minimas(){
   const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>{const val=e.val??e.v, vz=e.vz??12;return{nome:e.n,cat:'Incluídas por você',val,vz,valor:r2(val*vz/12),on:true,extra:i}});
   return{l,extras,dentro:[...l.filter(d=>d.on),...extras],todas:l.reduce((a,d)=>a+d.auto,0)};
@@ -2276,7 +2520,7 @@ function telaConfig(){
   $('#nc').onclick=novo('Nome da conta',n=>S.cfg.contas.push({id:slug(n)+'-'+uid().slice(-3),nome:n}));
   $('#nk').onclick=novo('Nome da categoria',n=>S.cfg.categorias.push({nome:n,palavras:''}));
   $('#imp').onchange=e=>importar(e.target.files[0]);
-  $('#exp').onclick=()=>baixar('backup-gastos.json',JSON.stringify({versao:1,saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,...S.cfg,lanc:S.lanc}));
+  $('#exp').onclick=()=>baixar('backup-gastos.json',JSON.stringify({versao:1,saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,apos:S.apos,...S.cfg,lanc:S.lanc}));
   $('#csv').onclick=()=>baixar('gastos-2027.csv','\ufeffMês;Dia;Descrição;Categoria;Subcategoria;Meio;Conta;Parcela;Valor;Pago\n'+S.lanc.map(x=>[MES[x.mes-1]+'/'+anoDe(x),x.dia,x.desc,x.cat,x.sub,meio(x.meio)?.nome,nomeConta(x.conta),x.parcela,String(valorDe(x)).replace('.',','),x.pago?'sim':'não'].map(v=>{let s=String(v??'');if(/^[=+@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`}).join(';')).join('\n'));
   $('#sair').onclick=()=>db.sair();
 }
@@ -2285,7 +2529,7 @@ async function importar(f){
   if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='minimas')return aplicarMinimas(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
   if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos e ajustes pelos do arquivo?'))return;
   const ids=new Set(d.lanc.map(x=>x.id));
-  await gravar([...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...d.lanc.map(x=>['set','lanc/'+x.id,x]),['set','meta/saldos',d.saldos],...(d.inv?[['set','meta/invest',d.inv]]:[]),...(d.sal?[['set','meta/salario',d.sal]]:[]),...(d.rac?[['set','meta/racional',d.rac]]:[]),...(d.pat?[['set','meta/patrimonio',d.pat]]:[]),...(d.fgts?[['set','meta/fgts',d.fgts]]:[]),...(d.viagem?[['set','meta/viagem',d.viagem]]:[]),...(d.irpf?[['set','meta/irpf',d.irpf]]:[]),['set','meta/config',{contas:d.contas,meios:d.meios,categorias:d.categorias,aprendido:d.aprendido||{},pessoas:d.pessoas||d.config?.pessoas||[]}]]);
+  await gravar([...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...d.lanc.map(x=>['set','lanc/'+x.id,x]),['set','meta/saldos',d.saldos],...(d.inv?[['set','meta/invest',d.inv]]:[]),...(d.apos?[['set','meta/aposent',d.apos]]:[]),...(d.sal?[['set','meta/salario',d.sal]]:[]),...(d.rac?[['set','meta/racional',d.rac]]:[]),...(d.pat?[['set','meta/patrimonio',d.pat]]:[]),...(d.fgts?[['set','meta/fgts',d.fgts]]:[]),...(d.viagem?[['set','meta/viagem',d.viagem]]:[]),...(d.irpf?[['set','meta/irpf',d.irpf]]:[]),['set','meta/config',{contas:d.contas,meios:d.meios,categorias:d.categorias,aprendido:d.aprendido||{},pessoas:d.pessoas||d.config?.pessoas||[]}]]);
   avisar(d.lanc.length+' lançamentos importados.');
 }
 
@@ -2604,14 +2848,15 @@ async function firebase(cfg){
       const erro=e=>{main.innerHTML=`<div class="card">Sem acesso ao banco: ${esc(e.message)}<p>Confira as regras do Firestore (LEIA-ME, passo 3).</p><button id="s2">Sair</button></div>`;$('#s2').onclick=()=>Au.signOut(auth)};
       offs=[F.onSnapshot(ref('meta/config'),d=>{if(d.exists())S.cfg=d.data();pronto('c')},erro),
         F.onSnapshot(ref('meta/saldos'),d=>{S.saldos=d.data()||{};pronto('s')},erro),
-        F.onSnapshot(ref('meta/salario'),d=>{S.sal=d.data();if(view==='salario'&&!dlg.open)telaSalario()},erro),
-        F.onSnapshot(ref('meta/patrimonio'),{includeMetadataChanges:true},d=>{S.pat=d.data()||{};S.patOk||=!d.metadata.fromCache;if(view==='pat'&&!dlg.open&&!d.metadata.hasPendingWrites&&!main.contains(document.activeElement?.closest?.('input')))telaPat()},erro),
-        F.onSnapshot(ref('meta/racional'),d=>{S.rac=d.data();if(view==='racional'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaRac()},erro),
+        F.onSnapshot(ref('meta/salario'),d=>{S.sal=d.data();atualizaAp();if(view==='salario'&&!dlg.open)telaSalario()},erro),
+        F.onSnapshot(ref('meta/patrimonio'),{includeMetadataChanges:true},d=>{S.pat=d.data()||{};atualizaAp();S.patOk||=!d.metadata.fromCache;if(view==='pat'&&!dlg.open&&!d.metadata.hasPendingWrites&&!main.contains(document.activeElement?.closest?.('input')))telaPat()},erro),
+        F.onSnapshot(ref('meta/racional'),d=>{S.rac=d.data();atualizaAp();if(view==='racional'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaRac()},erro),
         F.onSnapshot(ref('meta/irpf'),d=>{S.irpf=d.data();if(view==='irpf'&&!dlg.open)telaIrpf()},erro),
         F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
-        F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
-        F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();if(view==='fgts')telaFgts()},erro),
-        F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};if(view==='invest'&&!dlg.open)telaInvest()},erro),
+        F.onSnapshot(ref('meta/aposent'),d=>{if(d.metadata.hasPendingWrites)return;S.apos=d.data();atualizaAp()},erro),
+        F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
+        F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();atualizaAp();if(view==='fgts')telaFgts()},erro),
+        F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};atualizaAp();if(view==='invest'&&!dlg.open)telaInvest()},erro),
         F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{const antes=S.servidor;S.servidor||=!q.metadata.fromCache;if(got.l&&antes===S.servidor&&!q.docChanges().length)return;S.lanc=q.docs.map(d=>d.data());pronto('l')},erro)];
     })},
     async batch(ops){ // Firestore limita 500 operações por lote
