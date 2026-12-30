@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.90';
+const VERSAO='1.91';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1730,7 +1730,10 @@ function nomesDonos(){
 function telaCat(){
   const volta=main.querySelector('.quadros')&&{y:scrollY,q:[...main.querySelectorAll('.quadros>.card')].map(c=>c.scrollTop),p:[...main.querySelectorAll('.pills.rolar,.matriz')].map(c=>c.scrollLeft)};
   const nomes=nomesDonos(); if(!nomes.outro)catQuem='';
-  const ano=anoSel??anoPadrao(), base=S.lanc.filter(x=>anoDe(x)===ano&&x.tipo==='mov'&&valorDe(x)<0&&(comPoupanca||x.cat!=='Poupança'));
+  const ano=anoSel??anoPadrao();
+  // só nesta aba, a poupança para viagem conta como viagem
+  const viagens=S.cfg.categorias.find(c=>/^viage/i.test(c.nome))?.nome||'Viagens';
+  const base=S.lanc.filter(x=>anoDe(x)===ano&&x.tipo==='mov'&&valorDe(x)<0).map(x=>x.cat==='Poupança'&&/viag/i.test(x.desc+' '+(x.sub||''))?{...x,cat:viagens}:x).filter(x=>comPoupanca||x.cat!=='Poupança');
   const ligaAno=()=>main.querySelectorAll('[data-anosel]').forEach(b=>b.onclick=e=>{e.stopPropagation();anoSel=+b.dataset.anosel;telaCat();avisoAno()});
   if(!S.lanc.some(x=>anoDe(x)===ano)){main.innerHTML=pillsAno(ano)+`<div class="card"><b>${ano}</b><div class="m">Ainda não há lançamentos de ${ano} no portal.</div></div>`;ligaAno();return}
   const todos=base.filter(x=>!catQuem||donoMeio(x)===catQuem);
