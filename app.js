@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.102';
+const VERSAO='1.103';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1672,7 +1672,7 @@ function calcTest(){
     if(c.regime==='universal')part=0; if(c.regime==='separacao')part=V;
     const com=V-part, me=conjV?com/2:0, her=V-me; meacao+=me; Hp+=part; Hc+=com-me;
     let quem=[];
-    if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(r.pct))for(const id of gvivos(g))quem.push([id,her*p/100/gvivos(g).length])}
+    if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(!conjV&&r.pctSem||r.pct))for(const id of gvivos(g))quem.push([id,her*p/100/gvivos(g).length])}
     else{const g=b.ordem.find(g=>gvivos(g).length); if(g)for(const id of gvivos(g))quem.push([id,her/gvivos(g).length])}
     if(!quem.length){const vivos_=k=>c.pessoas.filter(p=>p.papel===k&&tvivo(p.id)), f=vivos_('filho').length?vivos_('filho'):vivos_('ascendente');quem=f.length?f.map(p=>[p.id,her/f.length]):[['parentes',her]]}
     quem.forEach(([id,v])=>add(id,v)); bens.push({b,V,part,me,her,quem});
@@ -1731,21 +1731,23 @@ function telaTestCfg(){
   if(!S.test?.pessoas)return semTest();
   adequaTest();
   const c=S.test, y=scrollY, pill=(at,on,txt)=>`<button type="button" ${at} class="${on?'on':''}">${txt}</button>`, regra=tregra(), rot=g=>g.map(x=>tgrupo(x).nome).join(' + ');
+  const conjN=esc(tcurto(c.pessoas.find(p=>p.papel==='conjuge').id));
+  const faixa=(r,i,sem,duas)=>{const g=Object.keys(r.pct), v=r[chave(sem)]||r.pct;return `${duas?`<div class="tsit">${sem?`Se ${conjN} faltar`:`Com ${conjN} viva`}</div>`:''}<input type="range" min="0" max="100" step="1" value="${v[g[0]]}" data-tr="${i}" data-sem="${sem?1:0}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${sem?1:0}-${x}">${v[x]}%</b></span>`).join('')}</div><div id="tlei-${i}-${sem?1:0}">${leiRegra(r,i,sem)}</div>`};
   const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
     ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
   main.innerHTML=`${irTest('testfim','Ver o texto final →')}<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
-  <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?`<input type="range" min="0" max="100" step="1" value="${r.pct[g[0]]}" data-tr="${i}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${x}">${r.pct[x]}%</b></span>`).join('')}</div>`:`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}<div id="tlei-${i}">${leiRegra(r,i)}</div></div>`}).join('')}</div>
+  <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?(usaSem(r)?[false,true]:[false]).map(sem=>faixa(r,i,sem,usaSem(r))).join(''):`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}</div>`}).join('')}</div>
   <div class="card"><b>Cenário: quem está vivo</b><div class="m">Toque para simular a falta de alguém.</div><div class="pills seg tviv">${c.pessoas.map(p=>pill(`data-tp="${p.id}"`,tvivo(p.id),esc(p.curto))).join('')}</div>
     ${c.pessoas.filter(p=>p.papel==='filho').map(p=>`<label>Nome completo do filho</label><input data-tn="${p.id}" value="${esc(p.nome)}">`).join('')}</div>
   <div class="card"><b>Bens</b><div class="m">Regime do casamento (confira na certidão)</div><div class="pills seg rolar">${[['parcial','Comunhão parcial'],['universal','Comunhão universal'],['separacao','Separação total']].map(([k,n])=>pill(`data-trg="${k}"`,c.regime===k,n)).join('')}</div>${c.bens.map(bem).join('')}</div>
   ${c.alertas?.length?`<div class="card"><b>Furos encontrados no seu texto</b><ol class="tal">${c.alertas.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>`:''}`;
   ligaIrTest();
-  const ligaFix=()=>main.querySelectorAll('[data-tfix]').forEach(b=>b.onclick=e=>{e.stopPropagation();const r=c.regras[b.dataset.tfix];r.manual=false;gravarTest();telaTestCfg()});
+  const ligaFix=()=>main.querySelectorAll('[data-tfix]').forEach(b=>b.onclick=e=>{e.stopPropagation();const r=c.regras[b.dataset.tfix];r[b.dataset.sem==='1'?'manualSem':'manual']=false;gravarTest();telaTestCfg()});
   const muda=()=>{gravarTest();telaTestCfg()}, q=s=>main.querySelectorAll(s);
   ligaFix();
-  q('[data-tr]').forEach(e=>e.oninput=()=>{const r=c.regras[e.dataset.tr],g=Object.keys(r.pct);r.base??={...r.pct};r.manual=true;r.pct={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${e.dataset.tr}-${x}"]`).textContent=r.pct[x]+'%');$('#tlei-'+e.dataset.tr).innerHTML=leiRegra(r,e.dataset.tr);ligaFix();$('#tres').innerHTML=resultadoTest();gravarTest()});
+  q('[data-tr]').forEach(e=>e.oninput=()=>{const i=e.dataset.tr,r=c.regras[i],g=Object.keys(r.pct),sem=e.dataset.sem==='1',n=sem?1:0;r.base??={...r.pct};r[sem?'manualSem':'manual']=true;const v=r[chave(sem)]={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${i}-${n}-${x}"]`).textContent=v[x]+'%');$(`#tlei-${i}-${n}`).innerHTML=leiRegra(r,i,sem);ligaFix();$('#tres').innerHTML=resultadoTest();gravarTest()});
   q('[data-tp]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.vivos={...c.vivos,[e.dataset.tp]:!tvivo(e.dataset.tp)};muda()});
   q('[data-trg]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.regime=e.dataset.trg;muda()});
   q('[data-tb]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.bens.find(b=>b.id===e.dataset.tb).comum=e.dataset.v==='1';muda()});
@@ -1774,7 +1776,7 @@ function textoTest(){
   ${cl('5. Imóveis, veículo e outros bens',...outros.map(b=>(b.clausula||`${b.texto}: deixo ${ordem(b.ordem)}.`).replace('{resto}',()=>ordem(b.ordem.slice(1))).replace('{matricula}',()=>lac(d.matricula,'matrícula e cartório do apartamento')).replace('{placa}',()=>lac(d.placa,'placa'))),conj?'O direito real de habitação do cônjuge sobre o imóvel de residência da família fica preservado (art. 1.831).':'')}
   ${cl('6. Investimentos',`Consideram-se investimentos todos os saldos em contas, aplicações, ações, fundos, moedas e demais ativos financeiros, no Brasil ou no exterior, existentes na data do meu falecimento, incluindo os mantidos em ${e_(c.instituicoes.map(esc))} e em quaisquer outras instituições. Respeitadas a meação e a legítima, a parte que me couber será assim dividida:`,
     ...(c.regime==='parcial'?[`Para esta partilha, o saldo existente em ${dt(c.corte)}, véspera do casamento, corrigido pelo IPCA até o meu falecimento, é bem particular meu (se o saldo existente for menor, considera-se o existente). O que exceder esse valor é bem comum: metade cabe a ${nm(conj.id)} como meação, e a outra metade, que é minha, segue as mesmas proporções abaixo.`]:[]),
-    ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))};`))}
+    ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))}${r.pctSem&&usaSem(r)&&Object.keys(r.pct).some(g=>r.pct[g]!==r.pctSem[g])?`; porém, se ${nm(conj.id)} não me sobreviver, ${e_(Object.entries(r.pctSem).map(([g,p])=>`${p}% ${AO(g)}`))}`:''};`))}
   ${cl('7. Demais bens e falta de beneficiários',`Os bens não mencionados seguem esta ordem: ${ordem(c.bens.find(b=>b.id==='outros').ordem)}.`,'Somente se faltarem todos os beneficiários deste documento, os bens passam aos meus parentes mais próximos, na ordem de vocação hereditária (art. 1.829).')}
   ${cl('8. Beneficiário menor',mn?`O único beneficiário menor de idade é ${mn.rotulo} ${nm(mn.id)}. Enquanto for menor, o que ele receber será administrado por ${mn.curadores.map((k,i)=>(i?'na falta, por ':'')+grupoCur(k.m)).join('; ')}; se todos eles faltarem, por ${terceiro}. Nomeio-os, nessa ordem, curadores especiais (art. 1.733, § 2º).`:`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${terceiro}, que nomeio curador especial (art. 1.733, § 2º).`)}
   ${cl('9. Testamenteiro',`Nomeio testamenteiro ${lac(d.testamenteiro,'nome do testamenteiro')}, a quem caberá cumprir estas disposições.`)}
@@ -1790,12 +1792,19 @@ function cenario(r,semConj){
 }
 // um percentual só por situação: o mais próximo do documento que respeita a lei (com o cônjuge vivo)
 const prontoTest=()=>!!(S.inv&&S.pat&&S.irpf)&&(S.test.regime!=='parcial'||saldoCorte()>0)&&S.test.bens.some(b=>b.fonte==='inv'&&valorBem(b)>0);
-function faltaCom(r,p){const g=Object.keys(r.pct), salvo=r.pct; r.pct={[g[0]]:p,[g[1]]:100-p}; try{return cenario(r,false).falta}finally{r.pct=salvo}}
-function pctCorreto(r){
+const chave=sem=>sem?'pctSem':'pct';
+// a situação continua valendo sem o cônjuge (o grupo dele tem substitutos)? então tem percentual próprio
+function usaSem(r){
+  if(Object.keys(r.pct).length<2||!temConj(r))return false;
+  const c=S.test, salvo=c.vivos, vivos={}; r.sem.forEach(g=>membrosDe(g).forEach(id=>vivos[id]=false)); vivos[c.pessoas.find(p=>p.papel==='conjuge').id]=false;
+  c.vivos=vivos; try{return tregra()===r}finally{c.vivos=salvo}
+}
+function faltaCom(r,p,sem){const g=Object.keys(r.pct), k=chave(sem), salvo=r[k]; r[k]={[g[0]]:p,[g[1]]:100-p}; try{return cenario(r,sem).falta}finally{if(salvo===undefined)delete r[k];else r[k]=salvo}}
+function pctCorreto(r,sem){
   const g=Object.keys(r.pct), base=(r.base||r.pct)[g[0]];
   let melhor=base, menor=Infinity;
   for(let d=0;d<=100;d++)for(const p of d?[base-d,base+d]:[base]){
-    if(p<0||p>100)continue; const f=faltaCom(r,p);
+    if(p<0||p>100)continue; const f=faltaCom(r,p,sem);
     if(f<.5)return{p,falta:0};
     if(f<menor-.5){menor=f;melhor=p}
   }
@@ -1808,16 +1817,18 @@ function adequaTest(){
   for(const r of S.test.regras){
     const g=Object.keys(r.pct); if(g.length<2)continue;
     if(!r.base){r.base={...r.pct};mudou=true}
-    if(r.manual)continue;
-    const {p}=pctCorreto(r); if(p!==r.pct[g[0]]){r.pct={[g[0]]:p,[g[1]]:100-p};mudou=true}
+    for(const sem of usaSem(r)?[false,true]:[false]){
+      const k=chave(sem); if(r[sem?'manualSem':'manual']&&r[k])continue;
+      const {p}=pctCorreto(r,sem); if(p!==r[k]?.[g[0]]){r[k]={[g[0]]:p,[g[1]]:100-p};mudou=true}
+    }
   }
   if(mudou)gravarTest();
 }
-function leiRegra(r,i){
+function leiRegra(r,i,sem){
   const g=Object.keys(r.pct); if(g.length<2)return'';
   if(!prontoTest())return'<div class="m">Preencha os valores para conferir a lei.</div>';
-  const c=pctCorreto(r), atual=r.pct[g[0]], par=p=>`${esc(tgrupo(g[0]).nome)} <b>${p}%</b> · ${esc(tgrupo(g[1]).nome)} <b>${100-p}%</b>`, botao=`<button type="button" class="tfix" data-tfix="${i}">Usar o correto</button>`;
-  const falta=faltaCom(r,atual);
+  const c=pctCorreto(r,sem), atual=(r[chave(sem)]||r.pct)[g[0]], par=p=>`${esc(tgrupo(g[0]).nome)} <b>${p}%</b> · ${esc(tgrupo(g[1]).nome)} <b>${100-p}%</b>`, botao=`<button type="button" class="tfix" data-tfix="${i}" data-sem="${sem?1:0}">Usar o correto</button>`;
+  const falta=faltaCom(r,atual,sem);
   if(falta>c.falta+.5)return `<div class="talerta">⚠ Assim fere a lei. O correto seria ${par(c.p)}.${botao}</div>`;
   if(c.falta>.5)return `<div class="talerta">⚠ Só o percentual não basta: faltam ${inteiro(c.falta)}, que saem dos outros bens pela cláusula do item 3.</div>`;
   if(atual!==c.p)return `<div class="m">✓ Respeita a lei. O mais próximo do seu documento é ${par(c.p)}.${botao}</div>`;
