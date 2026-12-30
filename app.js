@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.85';
+const VERSAO='1.86';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -92,9 +92,11 @@ function htmlMenu(){
     // o último ano gera o seguinte; dá para refazer só um ano que ainda não começou
     if(y===ultimo)itens.push([y+'-gerar','⧉ Gerar '+(y+1)]); else if(y+1===ultimo&&ultimo>hoje)itens.push([y+'-gerar','↻ Refazer '+ultimo]);
     return `<div class="sec">Controle Gastos ${y}</div>${itens.map(([k,n])=>botaoMenu(k,n,true)).join('')}`};
-  const velhos=com.filter(y=>y<hoje), atuais=com.filter(y=>y>=hoje);
+  // o ano corrente fica no topo; os seguintes, lá embaixo
+  const velhos=com.filter(y=>y<hoje), abertos=com.filter(y=>y>=hoje), atuais=abertos.slice(0,1), proximos=abertos.slice(1);
+  const geral=l=>l.map(([g,itens])=>`${g?`<div class="sec">${g}</div>`:'<hr>'}${itens.map(([k,n])=>botaoMenu(k,n,!!g)).join('')}`).join('');
   return atuais.map(grupo).join('')+(velhos.length?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${velhos.map(grupo).join('')}</details>`:'')
-    +MENU_GERAL.map(([g,itens])=>`${g?`<div class="sec">${g}</div>`:'<hr>'}${itens.map(([k,n])=>botaoMenu(k,n,!!g)).join('')}`).join('');
+    +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
 const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',apos:'Aposentadoria',config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
