@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.135';
+const VERSAO='1.136';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -192,6 +192,7 @@ function abrirAno(y,k){
 function abrirPagina(v){
   const m=v.match(/^(\d{4})-(.+)$/); if(m)return abrirAno(+m[1],m[2]);
   if(PAGINAS[v])return abrirAno(anoPadrao(),v);
+  if(v==='apos')aposAba='meses';
   view=v;menu(false);render();
   if(v==='testcfg'||v==='testfim')atualizaIpca();
 }
@@ -2157,7 +2158,7 @@ function apCenarios(c){
 }
 const apStatus=r=>r.falta?['ruim',`Falta dinheiro em ${rotMes(r.falta.m)}`]:r.vendeu?['alerta',`Chega, mas vendendo FII a partir de ${rotMes(r.vendeu.m)}`]:['bom','O dinheiro chega até dez/29'];
 const AP_TIPOS=[['sem','Demitido'],['acordo','Acordo'],['pedido','Peço demissão']];
-let aposAba='visao';
+let aposAba='meses';
 const segAp=(chave,lista,atual)=>`<div class="pills seg rolar">${lista.map(([k,n])=>`<button type="button" data-apk="${chave}" data-av="${k}" class="${String(k)===String(atual)?'on':''}">${n}</button>`).join('')}</div>`;
 const linhaAp=(r,v,sub='',cls='')=>`<div class="apl ${cls}"><span>${r}${sub?`<small>${sub}</small>`:''}</span><b>${v}</b></div>`;
 function grafAp(r,saida){
