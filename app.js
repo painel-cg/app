@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.120';
+const VERSAO='1.121';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1879,46 +1879,46 @@ function racionalTest(x){
   const ipca=c.ipca||0, legit=x.legitima, livre=x.H-legit, bens=x.bens.filter(q=>q.V>.5);
   const soma=l=>l.length>1?` <small>${l.map($v).join(' + ')}</small>`:'';
   // uma linha de conta: o que é, como se calcula e o resultado
-  const L=(rot,conta,v,cls='')=>`<tr class="${cls}"><th>${rot}${conta?`<small>${conta}</small>`:''}</th><td>${v==null?'':$v(v)}</td></tr>`;
+  const L=(rot,conta,v,cls='',pq='')=>`<tr class="${cls}"><th>${rot}${conta?`<small class="cta">${conta}</small>`:''}${pq?`<small>${pq}</small>`:''}</th><td>${v==null?'':$v(v)}</td></tr>`;
   const T=linhas=>`<table class="conta">${linhas.join('')}</table>`;
   const origem=b=>c.valores?.[b.id]!=null?'valor que você informou':'valor calculado pelo portal';
-  const t1=bens.map(q=>{const b=q.b, com=q.V-q.part, l=[L(`<b>${esc(b.nome)}</b>`,origem(b),q.V,'cab')];
+  const t1=bens.map(q=>{const b=q.b, com=q.V-q.part, l=[L(`<b>${esc(b.nome)}</b>`,'',q.V,'cab',`Quanto vale hoje: ${origem(b)}.`)];
     if(b.fonte==='inv'&&c.regime==='parcial'){
-      l.push(L('Seu, de antes do casamento',`saldo em ${dia}: ${$v(saldoCorte())} × ${(1+ipca/100).toLocaleString('pt-BR',{maximumFractionDigits:4})} (IPCA de ${ipca.toLocaleString('pt-BR',{maximumFractionDigits:2})}%)`,q.part));
-      l.push(L('Do casal',`${$v(q.V)} − ${$v(q.part)}`,com));
-    }else if(com>.5)l.push(L('Bem do casal','',com));
-    if(x.conjV&&com>.5)l.push(L(`Meação de ${cn}`,`${$v(com)} ÷ 2`,q.me,'soma'));
-    l.push(L('Vira herança',q.me>.5?`${$v(q.V)} − ${$v(q.me)}`:com>.5?'o valor inteiro':'bem só seu: entra inteiro, sem meação',q.her,'soma'));
+      l.push(L('Seu, de antes do casamento',`saldo em ${dia}: ${$v(saldoCorte())} × ${(1+ipca/100).toLocaleString('pt-BR',{maximumFractionDigits:4})} (IPCA de ${ipca.toLocaleString('pt-BR',{maximumFractionDigits:2})}%)`,q.part,'','O que você já tinha ao casar continua só seu na comunhão parcial (art. 1.659, I). A correção pela inflação mantém o poder de compra.'));
+      l.push(L('Do casal',`${$v(q.V)} − ${$v(q.part)}`,com,'','Tudo o que passou disso foi ganho no casamento, inclusive rendimentos, e é dos dois (arts. 1.658 e 1.660).'));
+    }else if(com>.5)l.push(L('Bem do casal','',com,'','Está marcado como comprado no casamento, por isso é dos dois.'));
+    if(x.conjV&&com>.5)l.push(L(`Meação de ${cn}`,`${$v(com)} ÷ 2`,q.me,'soma',`Metade do que é do casal já é de ${cn}. Não é herança.`));
+    l.push(L('Vira herança',q.me>.5?`${$v(q.V)} − ${$v(q.me)}`:com>.5?'o valor inteiro':'o valor inteiro',q.her,'soma',q.me>.5?'É a sua parte: só ela é distribuída pelo testamento.':!x.conjV&&com>.5?`${cn} já teria falecido, então não há meação a separar.`:'Bem só seu: não há meação.'));
     return T(l)}).join('');
-  const tot=T([L('Todos os bens',bens.map(q=>$v(q.V)).join(' + '),x.total),
-    L(`Meação de ${cn}`,x.conjV?bens.filter(q=>q.me>.5).map(q=>`${$v(q.me)} (${esc(q.b.nome)})`).join(' + ')||'não há bem do casal':`${cn} já teria falecido`,x.meacao,'soma'),
-    L('Herança',`${$v(x.total)} − ${$v(x.meacao)}`,x.H,'soma')]);
+  const tot=T([L('Todos os bens',bens.map(q=>$v(q.V)).join(' + '),x.total,'','Soma dos valores de cada bem acima.'),
+    L(`Meação de ${cn}`,x.conjV?bens.filter(q=>q.me>.5).map(q=>`${$v(q.me)} (${esc(q.b.nome)})`).join(' + ')||'não há bem do casal':`${cn} já teria falecido`,x.meacao,'soma',x.conjV?'Soma das metades calculadas bem a bem.':'Sem cônjuge vivo não há meação.'),
+    L('Herança',`${$v(x.total)} − ${$v(x.meacao)}`,x.H,'soma','O que é seu para deixar: os bens menos a parte que já é do cônjuge.')]);
   const nec=x.linhas.filter(y=>y.min>.5);
   const conta=y=>{const n=nec.length; if(x.pais)return `${$v(legit)} ÷ ${x.conjV?(x.pais>1?3:2):x.pais}`; return n>1?`parte de ${$v(legit)}`:'a reserva inteira'};
   const lei=x.filhos?'Há filhos: metade da herança é deles, com a parte do cônjuge conforme o art. 1.829, I.'
     :x.pais?(x.conjV?`Sem filhos, ${cn} divide a reserva com seus pais em partes iguais (arts. 1.829, II, e 1.837).`:`Sem ${cn}, a reserva é dos seus pais (art. 1.829, II).`)
     :x.conjV?`Sem filhos nem pais, a reserva é toda de ${cn}.`:'Não há herdeiro obrigatório: toda a herança é livre.';
-  const t2=`<p>${lei}</p>`+T([L('Reservado por lei',legit?`metade da herança: ${$v(x.H)} ÷ 2 (art. 1.846)`:'',legit,'soma'),
-    ...nec.map(y=>L(`Mínimo de ${esc(tcurto(y.id))}`,conta(y),y.min)),L('Livre: você dá a quem quiser',`${$v(x.H)} − ${$v(legit)}`,livre,'soma')]);
+  const t2=`<p>${lei}</p>`+T([L('Reservado por lei',legit?`metade da herança: ${$v(x.H)} ÷ 2 (art. 1.846)`:'',legit,'soma','Metade que o testamento não pode tirar dos herdeiros obrigatórios (os necessários).'),
+    ...nec.map(y=>L(`Mínimo de ${esc(tcurto(y.id))}`,conta(y),y.min,'','Fatia da reserva que a lei garante a essa pessoa. Ela não pode receber menos de herança.')),L('Livre: você dá a quem quiser',`${$v(x.H)} − ${$v(legit)}`,livre,'soma','A outra parte da herança, sem destino obrigatório.')]);
   const falta=nec.filter(y=>y.min-(y.texto-y.me)>.5), cede=x.linhas.filter(y=>y.texto-y.lei>.5);
   const t3=x.falta>.5?`<p><b>O documento não cumpre a reserva</b> em ${$v(x.falta)}. O item 3 manda completar tirando primeiro dos investimentos de quem não é herdeiro obrigatório:</p>`+T([
-    ...falta.map(y=>L(`Falta para ${esc(tcurto(y.id))}`,`${$v(y.min)} − ${$v(y.texto-y.me)}`,y.min-(y.texto-y.me))),
-    ...cede.map(y=>L(`Sai de ${esc(tcurto(y.id))}`,`de ${$v(y.texto)} para ${$v(y.lei)}`,y.texto-y.lei))]):'';
+    ...falta.map(y=>L(`Falta para ${esc(tcurto(y.id))}`,`${$v(y.min)} − ${$v(y.texto-y.me)}`,y.min-(y.texto-y.me),'','Mínimo da lei menos o que o documento dá.')),
+    ...cede.map(y=>L(`Sai de ${esc(tcurto(y.id))}`,`de ${$v(y.texto)} para ${$v(y.lei)}`,y.texto-y.lei,'','Quanto essa pessoa cede para completar o mínimo dos outros.'))]):'';
   const pessoas=x.linhas.map(y=>{
     const meu=y.texto-y.me, final=y.lei-y.me, R=y.min, teto=R+livre, nome=esc(tcurto(y.id)), partes=[], vals=[];
-    if(y.me>.5){partes.push(L('Meação','a metade dela nos bens do casal (passo 1)',y.me));vals.push(y.me)}
+    if(y.me>.5){partes.push(L('Meação','soma calculada no passo 1',y.me,'','Já é dela por ter sido ganho no casamento; o testamento não mexe.'));vals.push(y.me)}
     for(const q of bens)for(const [id,v,o] of q.quem)if(id===y.id&&v>.5){vals.push(v);
-      partes.push(L(esc(q.b.nome),`${$v(q.her)} × ${o.p}% (${esc(o.g)})${o.n>1?` ÷ ${o.n} pessoas`:''}`,v))}
-    const res=[L('Total pelo documento',vals.length>1?vals.map($v).join(' + '):'',y.texto,'soma')];
+      partes.push(L(esc(q.b.nome),`${$v(q.her)} × ${o.p}% (${esc(o.g)})${o.n>1?` ÷ ${o.n} pessoas`:''}`,v,'',(q.b.fonte==='inv'?`Herança dos investimentos vezes o percentual que você deu ao ${esc(o.g)} nesta situação`:`Você deixou este bem ao ${esc(o.g)}, o primeiro da sua ordem com alguém vivo`)+(o.n>1?`; dividido em partes iguais entre ${o.n}.`:'.')))}
+    const res=[L('Total pelo documento',vals.length>1?vals.map($v).join(' + '):'',y.texto,'soma','Tudo o que chega a essa pessoa com o que você escreveu.')];
     const conf=[];
-    if(y.me>.5)conf.push(L('Só a herança, sem a meação',`${$v(y.texto)} − ${$v(y.me)}`,meu));
-    conf.push(L('Mínimo da lei',R>.5?conta(y):'não é herdeiro obrigatório',R));
-    conf.push(L('Máximo que pode receber de herança',R>.5?`mínimo ${$v(R)} + livre ${$v(livre)}`:'toda a parte livre',teto));
+    if(y.me>.5)conf.push(L('Só a herança, sem a meação',`${$v(y.texto)} − ${$v(y.me)}`,meu,'','A lei compara o mínimo e o máximo só com a herança.'));
+    conf.push(L('Mínimo da lei',R>.5?conta(y):'',R,'',R>.5?'Calculado no passo 2.':'Não é herdeiro obrigatório: a lei não garante nada.'));
+    conf.push(L('Máximo que pode receber de herança',R>.5?`mínimo ${$v(R)} + livre ${$v(livre)}`:'toda a parte livre',teto,'',R>.5?'O que já é garantido mais toda a parte livre, se você a desse só a essa pessoa.':'Só pode vir da parte livre, que é dividida com quem mais você quiser beneficiar.'));
     const fora=R>.5?meu<R-.5:meu-final>.5&&meu>teto+.5||meu-final>.5;
     const frase=R>.5&&meu<R-.5?`⚠ Fora da lei: faltam ${$v(R-meu)} (${$v(R)} − ${$v(meu)}).`
       :fora?`⚠ Fora da lei: ${$v(meu-final)} precisam sair para completar o mínimo de outra pessoa.`
       :`✓ Dentro da lei. ${meu>=teto-.5?'Já está no máximo.':`Ainda caberia ${$v(teto-meu)} (${$v(teto)} − ${$v(meu)}), se outra pessoa receber menos.`}`;
-    const aj=Math.abs(final-meu)>.5?T([L('Total depois do ajuste da lei',`${$v(y.texto)} ${y.lei>y.texto?'+':'−'} ${$v(Math.abs(y.lei-y.texto))}`,y.lei,'soma')]):'';
+    const aj=Math.abs(final-meu)>.5?T([L('Total depois do ajuste da lei',`${$v(y.texto)} ${y.lei>y.texto?'+':'−'} ${$v(Math.abs(y.lei-y.texto))}`,y.lei,'soma',y.lei>y.texto?'Recebe a mais para completar o mínimo.':'Cede para completar o mínimo de outra pessoa.')]):'';
     return `<div class="rpes"><h4>${nome}</h4>${T(partes.length?[...partes,...res]:res)}${T(conf)}<p class="sit">${frase}</p>${aj}</div>`}).join('');
   return `<div class="racional"><h4>1. Meação e herança, bem a bem</h4>${t1}<h4>Somando</h4>${tot}
   <h4>2. O que a lei reserva</h4>${t2}${t3}<h4>3. Quanto cada um recebe e por quê</h4>${pessoas}<p><small>Valores arredondados para reais; a soma pode diferir em R$ 1.</small></p></div>`;
