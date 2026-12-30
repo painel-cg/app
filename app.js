@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.96';
+const VERSAO='1.97';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -185,6 +185,7 @@ function abrirPagina(v){
   const m=v.match(/^(\d{4})-(.+)$/); if(m)return abrirAno(+m[1],m[2]);
   if(PAGINAS[v])return abrirAno(anoPadrao(),v);
   view=v;menu(false);render();
+  if(v==='testcfg')atualizaIpca();
 }
 let anoInicial=false;
 // alerta flutuante quando a tela é de um ano que não é o corrente
@@ -1639,7 +1640,7 @@ let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',m
 const gravarTest=()=>{clearTimeout(testTempo);testTempo=setTimeout(()=>gravar([['set','meta/testamento',S.test]]),700)};
 async function aplicarTestamento(d){
   if(S.test?.pessoas&&!await confirmar('Substituir a configuração do testamento pela do arquivo?'))return;
-  S.test=d.cfg; await gravar([['set','meta/testamento',S.test]]); render(); avisar('Testamento carregado.');
+  S.test=d.cfg; await gravar([['set','meta/testamento',S.test]]); render(); avisar('Testamento carregado.'); atualizaIpca();
 }
 const tvivo=id=>S.test.vivos?.[id]!==false;
 const tpes=id=>S.test.pessoas.find(p=>p.id===id);
@@ -1680,6 +1681,20 @@ function calcTest(){
   const linhas=ids.map(id=>{const t=T[id]||0,r=R[id]||0,lei=t>r?t-(t-r)*f:r, me=conjV&&id===conj.id?meacao:0;return{id,texto:t+me,lei:lei+me,me,min:r}}).filter(x=>x.texto>.5||x.lei>.5).sort((a,b)=>b.lei-a.lei);
   return{bens,total,meacao,H,Hp,Hc,linhas,falta,legitima:Object.values(R).reduce((a,b)=>a+b,0)};
 }
+// IPCA acumulado desde o mês do corte (Banco Central, série 433), buscado a cada entrada na tela
+let ipcaFalhou=false;
+async function atualizaIpca(){
+  const c=S.test; if(!c?.corte)return;
+  try{
+    const [a,m]=c.corte.split('-');
+    const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/${m}/${a}`,{signal:AbortSignal.timeout(10000)});
+    const l=await r.json(), fator=l.reduce((f,x)=>f*(1+Number(x.valor)/100),1);
+    if(!l.length||!Number.isFinite(fator))throw 0;
+    const ipca=Math.round((fator-1)*10000)/100, ate=l.at(-1).data.slice(3); ipcaFalhou=false;
+    if(S.test.ipca!==ipca||S.test.ipcaAte!==ate){S.test.ipca=ipca;S.test.ipcaAte=ate;gravarTest()}
+  }catch{ipcaFalhou=true}
+  if(view==='testcfg'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaTestCfg();
+}
 const semTest=()=>{main.innerHTML=`<div class="card"><b>Testamento</b><p class="m">Carregue o arquivo testamento.json que te enviei. Os nomes e percentuais ficam só no seu banco de dados.</p><input type="file" id="tarq" accept=".json"></div>`;$('#tarq').onchange=e=>importar(e.target.files[0])};
 function resultadoTest(){
   const r=calcTest(), real=n=>inteiro(n), c=S.test;
@@ -1694,7 +1709,7 @@ function telaTestCfg(){
   if(!S.test?.pessoas)return semTest();
   const c=S.test, y=scrollY, pill=(at,on,txt)=>`<button type="button" ${at} class="${on?'on':''}">${txt}</button>`, regra=tregra(), rot=g=>g.map(x=>tgrupo(x).nome).join(' + ');
   const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
-    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><label class="merc"><span>inflação desde então</span><i>%</i><input data-tc="ipca" inputmode="decimal" value="${String(c.ipca||0).replace('.',',')}"></label>`
+    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
   main.innerHTML=`<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
