@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.118';
+const VERSAO='1.119';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1661,7 +1661,7 @@ async function aplicarPatrimonio(d){
 // ---------- testamento ----------
 // nomes, bens e percentuais ficam no banco (meta/testamento), nunca no código
 let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',data:''};
-let testValores=false; // só para imprimir: não é salvo
+let testValores=0; // só para imprimir: não é salvo
 const gravarTest=()=>{clearTimeout(testTempo);testTempo=setTimeout(()=>gravar([['set','meta/testamento',S.test]]),700)};
 async function aplicarTestamento(d){
   const a=S.test;
@@ -1703,9 +1703,9 @@ function calcTest(){
     if(c.regime==='universal')part=0; if(c.regime==='separacao')part=V;
     const com=V-part, me=conjV?com/2:0, her=V-me; meacao+=me; Hp+=part; Hc+=com-me;
     let quem=[];
-    if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(!conjV&&r.pctSem||r.pct))for(const id of gvivos(g))quem.push([id,her*p/100/gvivos(g).length])}
-    else{const g=b.ordem.find(g=>gvivos(g).length); if(g)for(const id of gvivos(g))quem.push([id,her/gvivos(g).length])}
-    if(!quem.length){const vivos_=k=>c.pessoas.filter(p=>p.papel===k&&tvivo(p.id)), f=vivos_('filho').length?vivos_('filho'):vivos_('ascendente');quem=f.length?f.map(p=>[p.id,her/f.length]):[['parentes',her]]}
+    if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(!conjV&&r.pctSem||r.pct))for(const id of gvivos(g)){const n=gvivos(g).length;quem.push([id,her*p/100/n,`${p}% do ${tgrupo(g).nome}${n>1?`, dividido por ${n}`:''}`])}}
+    else{const g=b.ordem.find(g=>gvivos(g).length); if(g)for(const id of gvivos(g)){const n=gvivos(g).length;quem.push([id,her/n,`vai para ${tgrupo(g).nome}, o 1º da ordem com alguém vivo${n>1?`, dividido por ${n}`:''}`])}}
+    if(!quem.length){const vivos_=k=>c.pessoas.filter(p=>p.papel===k&&tvivo(p.id)), f=vivos_('filho').length?vivos_('filho'):vivos_('ascendente');quem=f.length?f.map(p=>[p.id,her/f.length,'ninguém indicado está vivo: vai aos herdeiros da lei']):[['parentes',her,'ninguém indicado está vivo: vai aos parentes, pela lei']]}
     quem.forEach(([id,v])=>add(id,v)); bens.push({b,V,part,me,her,quem});
   }
   // legítima: o mínimo que a lei reserva aos herdeiros necessários
@@ -1730,7 +1730,7 @@ function calcTest(){
   }
   if(falta>0)for(const id of ids){const f=Math.max(0,(R[id]||0)-(T[id]||0)); if(f){M[id]??={};for(const[b,v]of Object.entries(pool))M[id][b]=(M[id][b]||0)+v*f/falta}}
   const linhas=ids.map(id=>{const me=conjV&&id===conj.id?meacao:0,lei=Object.values(M[id]||{}).reduce((a,v)=>a+v,0);return{id,texto:(T[id]||0)+me,lei:lei+me,me,min:R[id]||0,final:M[id]||{},orig:orig[id]||{}}}).filter(x=>x.texto>.5||x.lei>.5).sort((a,b)=>b.lei-a.lei);
-  return{bens,total,meacao,H,Hp,Hc,linhas,falta,legitima:Object.values(R).reduce((a,b)=>a+b,0)};
+  return{bens,total,meacao,H,Hp,Hc,linhas,falta,conjV,pais:pais.length,filhos:filhos.length,legitima:Object.values(R).reduce((a,b)=>a+b,0)};
 }
 // IPCA acumulado desde o mês do corte (Banco Central, série 433), buscado a cada entrada na tela
 let ipcaFalhou=false;
@@ -1873,6 +1873,41 @@ function leiRegra(r,i,sem){
   return `<div class="m">✓ Respeita a lei${b!=null&&b!==atual?` (no seu documento: ${b}% e ${100-b}%)`:''}</div>`;
 }
 // valores de hoje em cada situação do item 6 (só informativo)
+// de onde vem cada valor: bens, meação, reserva da lei e, por pessoa, mínimo e teto
+function racionalTest(x){
+  const c=S.test, $v=inteiro, conj=c.pessoas.find(p=>p.papel==='conjuge'), cn=esc(tcurto(conj.id)), dia=c.corte.split('-').reverse().join('/');
+  const pc=(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2}), legit=x.legitima, livre=x.H-legit;
+  const passo1=x.bens.filter(q=>q.V>.5).map(q=>{const com=q.V-q.part;
+    let t=`<b>${esc(q.b.nome)}: ${$v(q.V)}</b>. `;
+    if(q.b.fonte==='inv'&&c.regime==='parcial')t+=`Só seu: saldo de ${dia} (${$v(saldoCorte())}) mais IPCA de ${pc}% = ${$v(q.part)}. Do casal (ganho depois do casamento): ${$v(q.V)} − ${$v(q.part)} = ${$v(com)}. `;
+    else t+=com>.5?'Bem do casal. ':'Bem só seu. ';
+    if(q.me>.5)t+=`Meação de ${cn}: metade de ${$v(com)} = ${$v(q.me)}. Vira herança: ${$v(q.V)} − ${$v(q.me)} = ${$v(q.her)}.`;
+    else t+=`Vira herança: ${$v(q.her)}${!x.conjV&&com>.5?` (${cn} já teria falecido, sem meação a separar)`:''}.`;
+    return `<li>${t}</li>`}).join('');
+  let lei;
+  if(x.filhos)lei=`Há descendentes: metade da herança (${$v(legit)}) é reservada a eles (arts. 1.845 e 1.846), com a parte do cônjuge conforme o art. 1.829, I.`;
+  else if(x.pais){const q=x.conjV?(x.pais>1?'um terço':'metade'):'';
+    lei=`Metade da herança é reservada aos herdeiros necessários (arts. 1.845 e 1.846): ${$v(x.H)} ÷ 2 = ${$v(legit)}. ${x.conjV?`Sem filhos, ${cn} concorre com seus pais (arts. 1.829, II, e 1.837) e fica com ${q} dessa reserva; ${x.pais>1?'cada um dos pais, com um terço':'o pai ou mãe vivo, com a outra metade'}.`:`Sem ${cn}, a reserva é toda ${x.pais>1?'dos pais, em partes iguais':'do pai ou mãe vivo'}.`}`}
+  else if(x.conjV)lei=`Sem filhos nem pais, ${cn} é a única herdeira necessária: a reserva é metade da herança = ${$v(legit)}.`;
+  else lei='Não há herdeiro necessário vivo: não existe reserva, toda a herança é livre.';
+  const pessoas=x.linhas.map(y=>{
+    const meu=y.texto-y.me, final=y.lei-y.me, R=y.min, teto=R+livre, nome=esc(tcurto(y.id));
+    const partes=x.bens.flatMap(q=>q.quem.filter(a=>a[0]===y.id&&a[1]>.5).map(a=>`${esc(q.b.nome)}: ${$v(a[1])}. Deste bem viram herança ${$v(q.her)}: ${esc(a[2])}.`));
+    if(y.me>.5)partes.unshift(`Meação: ${$v(y.me)} (metade dos bens do casal, passo 1; não é herança e o testamento não mexe nela)`);
+    let sit;
+    if(R>.5){
+      if(meu<R-.5)sit=`<b>⚠ Fora da lei:</b> o mínimo é ${$v(R)} e o documento dá ${$v(meu)}. Faltam ${$v(R-meu)}.`;
+      else sit=`<b>✓ Dentro da lei:</b> mínimo de ${$v(R)}${meu<=R+.5?', recebe exatamente o mínimo':`, recebe ${$v(meu-R)} acima`}.`;
+    }else sit=meu-final>.5?`<b>⚠ Fora da lei:</b> não é herdeiro necessário e, neste documento, recebe ${$v(meu-final)} além do que cabe na parte livre.`
+      :`<b>✓ Dentro da lei:</b> não é herdeiro necessário, então a lei não garante mínimo.`;
+    const noTeto=meu>=teto-.5;
+    sit+=` Teto de herança: ${$v(teto)} (${R>.5?`mínimo de ${$v(R)} mais toda a parte livre de ${$v(livre)}`:'toda a parte livre'}). ${noTeto?(meu>teto+.5?'Está acima do teto.':'Já está no teto.'):`Não está no teto: caberia até ${$v(teto-meu)} a mais, tirando de outra pessoa.`}`;
+    const aj=final-meu, ajuste=Math.abs(aj)>.5?`<br><b>Ajuste pela lei:</b> ${$v(meu)} ${aj>0?'+':'−'} ${$v(Math.abs(aj))} = ${$v(final)}${y.me>.5?`; com a meação, ${$v(y.lei)}`:''}. ${aj>0?'Completa o mínimo':'Cede para completar o mínimo de quem tem reserva (item 3 do documento)'}.`:'';
+    return `<div class="rpes"><b>${nome}: ${$v(y.texto)}</b><ul>${partes.map(t=>`<li>${t}</li>`).join('')||'<li>Nada pelo documento.</li>'}</ul><p>${y.me>.5?`Herança (sem a meação): ${$v(meu)}. `:''}${sit}${ajuste}</p></div>`}).join('');
+  return `<div class="racional"><p><b>1. Bens, meação e herança</b></p><ul>${passo1}</ul><p>Total dos bens ${$v(x.total)} − meação ${$v(x.meacao)} = <b>herança de ${$v(x.H)}</b>.</p>
+  <p><b>2. O que a lei reserva</b></p><p>${lei} Parte livre: ${$v(x.H)} − ${$v(legit)} = <b>${$v(livre)}</b>. ${x.falta>.5?`O documento deixa de cumprir a reserva em ${$v(x.falta)}.`:'O documento cumpre a reserva.'}</p>
+  <p><b>3. Cada pessoa</b></p>${pessoas}</div>`;
+}
 function anexoTest(){
   const c=S.test, conj=c.pessoas.find(p=>p.papel==='conjuge'), gn=g=>esc(tgrupo(g).nome), curto={apto:'apartamento',carro:'carro',praia:'praia',outros:'outros bens',inv:'investimentos'};
   let html='';
@@ -1883,7 +1918,7 @@ function anexoTest(){
       const det=(y,m)=>{const l=c.bens.map(b=>[curto[b.id]||b.nome,m[b.id]||0]).filter(q=>q[1]>.5).map(([n,v])=>`${n} ${inteiro(v)}`);if(y.me)l.unshift('meação '+inteiro(y.me));return l.join(' · ')};
       const faltam=[...(semConj?[esc(tcurto(conj.id))]:[]),...r.sem.map(gn)];
       html+=`<h3>${String.fromCharCode(97+i)}${comConj?(semConj?'.2':'.1'):''}) ${faltam.length?`Faltando: ${faltam.join(', ')}`:'Todos vivos'}</h3>
-      <table class="ttab"><tr><th>Quem recebe</th><th>Meu documento</th><th>Pela lei</th></tr>${x.linhas.map(y=>{const meu=det(y,y.orig), lei=det(y,y.final);return `<tr><th>${esc(tcurto(y.id))}${meu===lei?`<small>${lei}</small>`:`<small>Meu: ${meu||'nada'}</small><small>Lei: ${lei||'nada'}</small>`}</th><td>${inteiro(y.texto)}</td><td>${inteiro(y.lei)}</td></tr>`}).join('')}</table>`;
+      <table class="ttab"><tr><th>Quem recebe</th><th>Meu documento</th><th>Pela lei</th></tr>${x.linhas.map(y=>{const meu=det(y,y.orig), lei=det(y,y.final);return `<tr><th>${esc(tcurto(y.id))}${meu===lei?`<small>${lei}</small>`:`<small>Meu: ${meu||'nada'}</small><small>Lei: ${lei||'nada'}</small>`}</th><td>${inteiro(y.texto)}</td><td>${inteiro(y.lei)}</td></tr>`}).join('')}</table>`+(testValores===2?racionalTest(x):'');
     }
   });
   return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. <b>Meu documento</b>: a divisão como está configurada. <b>Pela lei</b>: a mesma divisão depois de garantir o mínimo dos herdeiros necessários. Informativo: não faz parte das disposições. As letras são as do item 6; .1 e .2 são a mesma situação com e sem ${esc(tcurto(conj.id))}. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
@@ -1912,11 +1947,11 @@ function telaTestFim(){
   main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Atenção</b><ol class="tal"><li>Sem testemunhas e sem cartório, a lei não trata este papel como testamento. A família pode cumpri-lo por acordo, mas ninguém é obrigado.</li><li>Para obrigar, o caminho é o testamento público em cartório.</li><li>Peça a revisão de um advogado.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
   <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
-  <div class="pills seg"><button type="button" data-tval="0" class="${testValores?'':'on'}">Só o texto</button><button type="button" data-tval="1" class="${testValores?'on':''}">Com valores</button></div>
+  <div class="pills seg">${['Só o texto','Com valores','Com racional'].map((t,i)=>`<button type="button" data-tval="${i}" class="${testValores===i?'on':''}">${t}</button>`).join('')}</div>
   <div class="card"><label>Terceiro curador (se os indicados faltarem)</label><input id="tter" value="${esc(S.test.terceiro||'')}" placeholder="Nome completo"></div>
   <div class="card"><b>Trecho escrito à mão (codicilo)</b><div class="m">Copie o texto abaixo na última folha da impressão, que sai só com pautas. Vale para funeral e objetos de pouco valor, sem testemunhas. Não dá força de testamento ao documento digitado. Risque o item que não usar.</div><details><summary>Ver o texto para copiar</summary><p class="codim">${codiModelo()}</p></details></div>
   <div class="card" id="folha">${folhaTest()}</div>`;
-  main.querySelectorAll('[data-tval]').forEach(b=>b.onclick=e=>{e.stopPropagation();testValores=b.dataset.tval==='1';telaTestFim()});
+  main.querySelectorAll('[data-tval]').forEach(b=>b.onclick=e=>{e.stopPropagation();testValores=+b.dataset.tval;telaTestFim()});
   $('#tter').oninput=e=>{S.test.terceiro=e.target.value.trim();$('#folha').innerHTML=folhaTest();gravarTest()};
   ligaIrTest();
   main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=folhaTest()});
