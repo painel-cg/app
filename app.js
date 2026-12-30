@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.115';
+const VERSAO='1.116';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1909,7 +1909,7 @@ function telaTestFim(){
 // ---------- despesas mínimas ----------
 // o que é preciso para viver: sugestão pela categoria; a escolha e os valores ajustados ficam na configuração
 let minAno=null, minAvulsos=false;
-const cfgMin=()=>({itens:{},extras:[],pct:[10,15],...S.cfg.minimas});
+const cfgMin=()=>{const m=S.cfg.minimas||{}, a=m.anos?.[anoMin()];return{pct:[10,15],...m,itens:(a||m).itens||{},extras:(a||m).extras||[]}};
 function essencial(cat,sub){
   if(/manuten|presentes$|^presentes/i.test(sub)&&!/mercado/i.test(sub))return false;
   if(/^(moradia|condom[ií]nio|mercado|impostos)$/i.test(cat))return true;
@@ -1933,32 +1933,35 @@ function despesasAno(ano){
 }
 async function aplicarMinimas(d){
   const c=cfgMin(), nomes=new Set(d.extras.map(e=>e.n));
-  S.cfg.minimas={...c,itens:{...c.itens,...d.itens},extras:[...c.extras.filter(e=>!nomes.has(e.n)),...d.extras],ocultar:d.ocultar,importado:true};
-  await gravar([['set','meta/config',S.cfg]]); avisar('Despesas mínimas atualizadas.'); render();
+  await gravarMin({...c,itens:{...c.itens,...d.itens},extras:[...c.extras.filter(e=>!nomes.has(e.n)),...d.extras],ocultar:d.ocultar,importado:true});
+  avisar(`Despesas mínimas de ${anoMin()} atualizadas.`); render();
 }
 const anoMin=()=>anosDados().has(minAno)?minAno:anoPadrao();
 function minimas(){
   const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>{const val=e.val??e.v, vz=e.vz??12;return{nome:e.n,cat:'Incluídas por você',val,vz,valor:r2(val*vz/12),on:true,extra:i}});
   return{l,extras,dentro:[...l.filter(d=>d.on),...extras],todas:l.reduce((a,d)=>a+d.auto,0)};
 }
-const porCat=l=>Object.entries(l.reduce((o,d)=>((o[d.cat]??=[]).push(d),o),{})).map(([c,it])=>[c,it.sort((a,b)=>b.valor-a.valor),it.reduce((a,d)=>a+(d.on?d.valor:0),0)]).sort((a,b)=>b[2]-a[2]);
+const porCat=l=>Object.entries(l.reduce((o,d)=>((o[d.cat]??=[]).push(d),o),{})).map(([c,it])=>[c,it.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),it.reduce((a,d)=>a+(d.on?d.valor:0),0)]).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
+const notaMin=d=>d.val!==d.autoVal||d.vz!==d.autoVz?`na planilha: ${d.autoVz} × ${nf(d.autoVal)}`:'';
 const pillsMin=()=>anosDados().size>1?`<div class="pills seg rolar">${[...anosDados()].sort().map(a=>`<button type="button" data-minano="${a}" class="${a===anoMin()?'on':''}">${a}</button>`).join('')}</div>`:'';
 function ligaMin(redesenha){
   main.querySelectorAll('[data-minano]').forEach(b=>b.onclick=e=>{e.stopPropagation();minAno=+b.dataset.minano;redesenha()});
   ligaIrTest();
 }
-function gravarMin(c){S.cfg.minimas=c;gravar([['set','meta/config',S.cfg]])}
+function gravarMin(c){const m=S.cfg.minimas||{}, {itens,extras,anos,...geral}=c;
+  S.cfg.minimas={...m,...geral,anos:{...m.anos,[anoMin()]:{itens,extras}}};return gravar([['set','meta/config',S.cfg]])}
 function telaMinCfg(){
   const {l,extras,dentro}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), y=scrollY;
-  const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" inputmode="decimal" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b>${nf(d.valor)}<small>por mês</small></b></div>`;
-  const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}${d.val!==d.autoVal||d.vz!==d.autoVz?`<small>na planilha: ${d.autoVz} × ${nf(d.autoVal)}</small>`:''}</span>${campos(d,esc(d.k))}</div>`;
-  const avulso=d=>!d.on&&d.meses.size<3&&cfgMin().itens[d.k]===undefined;
-  const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span>${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
-  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. Em cada linha, informe o valor de cada cobrança e quantas vezes ela vem no ano; a média por mês sai daí. Os números vêm de ${anoMin()}; apague um campo para voltar ao da planilha. </div></div>
+  const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" inputmode="decimal" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b><em data-minm="${k}">${nf(d.valor)}</em><small>por mês</small></b></div>`;
+  const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small data-nota="${esc(d.k)}">${notaMin(d)}</small></span>${campos(d,esc(d.k))}</div>`;
+  const avulso=d=>!essencial(d.cat,d.sub)&&d.meses.size<3&&!cfgMin().itens[d.k]?.on;
+  const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span data-minc="${esc(c)}">${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b id="mtot">${brl(total)} por mês</b><div class="m">Marque o que é indispensável. Em cada linha, informe o valor de cada cobrança e quantas vezes ela vem no ano; a média por mês sai daí. Os números vêm de ${anoMin()}; apague um campo para voltar ao da planilha. </div></div>
   ${cfgMin().importado?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
   <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
   <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span>${campos(e,'#'+e.extra)}</div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor de cada cobrança</label><input id="mval" inputmode="decimal" placeholder="0,00"><label>Vezes no ano</label><input id="mvz" inputmode="numeric" value="12"><button type="button" id="mad">+ Incluir</button></div>
+ <button type="button" id="mzera">↺ Voltar os valores de ${anoMin()} aos da planilha</button>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
   const arq=$('#marq'); if(arq)arq.onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.tipo!=='minimas')throw 0;await aplicarMinimas(d)}catch{avisar('Arquivo não reconhecido.')}};
@@ -1966,12 +1969,27 @@ function telaMinCfg(){
   const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
   main.querySelectorAll('[data-minp]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value.replace('%',''));if(v===null)return telaMinCfg();const c=cfgMin();c.pct=c.pct.map((p,i)=>i===+e.dataset.minp?Math.abs(v):p);gravarMin(c);telaMinCfg()}});
   main.querySelectorAll('[data-mink]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mink,on=b.getAttribute('aria-pressed')!=='true';muda(k,i=>i.on=on)});
+  const atualiza=()=>{
+    const {l,extras,dentro}=minimas();
+    for(const d of [...l,...extras.map(e=>({...e,k:'#'+e.extra}))]){
+      const q=a=>main.querySelector(`[${a}="${CSS.escape(d.k)}"]`), m=q('data-minm'); if(!m)continue;
+      m.textContent=nf(d.valor);
+      for(const [a,v] of [['data-minv',nf(d.val)],['data-minn',String(d.vz)]]){const i=q(a);if(i&&i!==document.activeElement)i.value=v}
+      const n=q('data-nota'); if(n)n.textContent=notaMin(d);
+    }
+    for(const [c,,t] of porCat([...l,...extras])){const x=main.querySelector(`[data-minc="${CSS.escape(c)}"]`);if(x)x.textContent=t?brl(t)+'/mês':''}
+    $('#mtot').textContent=brl(dentro.reduce((a,d)=>a+d.valor,0))+' por mês';
+  };
   // muda o valor ou as vezes, de uma linha da planilha ou de uma incluída (#número)
-  const poe=(k,campo,v)=>{if(k[0]==='#'){const c=cfgMin(), i=+k.slice(1);if(v===null)return telaMinCfg();c.extras=c.extras.map((e,j)=>j===i?{n:e.n,val:e.val??e.v,vz:e.vz??12,[campo]:v}:e);gravarMin(c);return telaMinCfg()}
-    const atual=l.find(d=>d.k===k); muda(k,i=>{if(i.v!=null){i.val??=atual.val;delete i.v} if(v===null)delete i[campo];else i[campo]=v})};
+  const poe=(k,campo,v)=>{const c=cfgMin();
+    if(k[0]==='#'){const i=+k.slice(1);if(v!==null)c.extras=c.extras.map((e,j)=>j===i?{n:e.n,val:e.val??e.v,vz:e.vz??12,[campo]:v}:e)}
+    else{const atual=minimas().l.find(d=>d.k===k), x={...c.itens[k]}; if(x.v!=null){x.val??=atual.val;delete x.v} if(v===null)delete x[campo];else x[campo]=v; c.itens={...c.itens,[k]:x}}
+    gravarMin(c);atualiza()};
   main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);poe(e.dataset.minv,'val',v===null?null:Math.abs(v))}});
   main.querySelectorAll('[data-minn]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=parseInt(e.value,10);poe(e.dataset.minn,'vz',v>0?Math.min(v,366):null)}});
   main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c);telaMinCfg()});
+  $('#mzera').onclick=async e=>{e.stopPropagation();if(!await confirmar(`Apagar os valores e vezes que você digitou em ${anoMin()}? As marcações continuam. Os outros anos não mudam.`))return;
+    const c=cfgMin();c.itens=Object.fromEntries(Object.entries(c.itens).map(([k,{val,vz,v,...x}])=>[k,x]));gravarMin(c);telaMinCfg()};
   $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value),vz=parseInt($('#mvz').value,10);if(!n||!v||!(vz>0))return avisar('Informe o nome, o valor e as vezes.');const c=cfgMin();c.extras=[...c.extras,{n,val:Math.abs(v),vz}];gravarMin(c);telaMinCfg()};
 }
 function telaMinFim(){
