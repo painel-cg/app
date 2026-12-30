@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.104';
+const VERSAO='1.105';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1656,7 +1656,14 @@ const tcurto=id=>id==='parentes'?'Parentes próximos':tpes(id)?.curto||tnome(id)
 const tgrupo=id=>S.test.grupos.find(g=>g.id===id);
 const gvivos=id=>{for(const c of tgrupo(id).camadas){const v=c.m.filter(tvivo);if(v.length)return v}return[]};
 const tregra=()=>S.test.regras.find(r=>r.com.every(g=>gvivos(g).length)&&r.sem.every(g=>!gvivos(g).length));
+// guardado só durante o desenho da tela: montar a série do patrimônio é caro e o cálculo pede o valor milhares de vezes
+let vaCache=null;
 function valorAuto(b){
+  if(!vaCache){vaCache=new Map();setTimeout(()=>vaCache=null)}
+  if(!vaCache.has(b.fonte))vaCache.set(b.fonte,calcAuto(b));
+  return vaCache.get(b.fonte);
+}
+function calcAuto(b){
   if(b.fonte==='imovel'||b.fonte==='carro')return S.pat?mercado(b.fonte):0;
   if(b.fonte==='inv'){if(!S.inv||!S.pat)return 0;const l=seriePat(),a=l.find(x=>x.m===ymHoje())||l[0];return a.fin}
   return 0;
