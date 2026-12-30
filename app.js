@@ -1,10 +1,12 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.111';
+const VERSAO='1.112';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
-const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dlg');
+const $=s=>document.querySelector(s), telaGeral=$('#main'), telaGuardada=$('#main-plan'), dlg=$('#dlg');
+let main=telaGeral, chavePlan=null;
+function usarTela(el){ if(main===el)return; main.classList.add('guardada'); main.id=main===telaGeral?'main-geral':'main-plan'; el.classList.remove('guardada'); el.id='main'; main=el }
 const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const F_BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}), F_NF=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), F_INT=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 const brl=v=>F_BRL.format(v||0);
@@ -67,7 +69,8 @@ function categorizar(desc){
 }
 
 // ---------- gravação ----------
-const gravar=ops=>db.batch(ops).catch(e=>avisar('Não gravou: '+e.message));
+let nGravou=0; // conta as alterações feitas aqui, para saber se a planilha guardada ainda vale
+const gravar=ops=>(nGravou++,db.batch(ops)).catch(e=>avisar('Não gravou: '+e.message));
 const incs=(d,sinal=1)=>Object.entries(d||{}).filter(([,v])=>v).map(([c,v])=>['inc','meta/saldos',c,r2(v*sinal)]);
 async function alternarPago(x){
   if(!x.pago){ marcarPagas([x],`${x.desc}: ${x.tipo==='transf'?'transferido':valorDe(x)>0?'recebido':'pago'}`);
@@ -197,7 +200,8 @@ function avisoAno(){
 }
 function render(){
   if(!anoInicial&&S.lanc.length){anoInicial=true;anoP=anoPadrao()}
-  const pw=$('.planw'); if(pw)posPlan=[pw.scrollLeft,pw.scrollTop];
+  const pw=$('.planw'); if(pw&&!pw.closest('.guardada'))posPlan=[pw.scrollLeft,pw.scrollTop];
+  usarTela(view==='plan'?telaGuardada:telaGeral); if(view==='plan')telaGeral.innerHTML='';
   garantirReembolso(); garantirInter(); garantirOrdem(); garantir13(); limparRotulo13(); mover13(); subcategorias13(); garantirEspeciais(); sincFgts(); fotoPat();
   $('#menu').innerHTML=`<div class="marca">Meu <em>controle</em></div>`+htmlMenu();
   const det=$('#menu .antigos'); if(det)det.ontoggle=()=>antigosAbertos=det.open;
@@ -207,7 +211,10 @@ function render(){
   const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
-  if(tela)tela(); else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
+  // a planilha só é refeita quando algum dado, filtro ou o dia mudou
+  const chave=view==='plan'?[anoP,filtro,[...catsF].join(),modoPg,nGravou,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
+  if(chave&&chavePlan&&chave.every((v,i)=>v===chavePlan[i])&&main.querySelector('.planw')){const w=$('.planw');w.scrollLeft=posPlan[0];w.scrollTop=posPlan[1]}
+  else if(tela){tela(); if(chave)chavePlan=chave} else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
   // ao abrir, a planilha já vai para o mês corrente
   if(!posicionou&&view==='plan'&&S.lanc.length){posicionou=true;const m=mesVigente();if(m>=2&&m<=12){irMes(m);const w=$('.planw');posPlan=[w.scrollLeft,w.scrollTop]}}
   document.documentElement.style.setProperty('--capa-h',$('.capa').offsetHeight+'px');
@@ -557,7 +564,7 @@ function menuPagas(){
 function alternarFiltros(){filtrosAbertos=!filtrosAbertos;$('#filtros').hidden=!filtrosAbertos;marcaFiltro()}
 let posPlan=[0,0]; // onde a planilha estava antes de redesenhar
 function lista(){
-  const el=$('#lista'); if(!el)return; const antigo=$('.planw'), pos=antigo?[antigo.scrollLeft,antigo.scrollTop]:posPlan, f=norm(filtro);
+  const el=$('#lista'); if(!el)return; chavePlan=null; const antigo=$('.planw'), pos=antigo?[antigo.scrollLeft,antigo.scrollTop]:posPlan, f=norm(filtro);
   el.innerHTML=`<div class="planw"><table class="plan">${MES.map((_,i)=>corpoMes(i+1,f)).join('')}</table></div>`;
   const w=$('.planw');w.scrollLeft=pos[0];w.scrollTop=pos[1];
 }
@@ -1887,16 +1894,17 @@ function telaTestFim(){
 // ---------- despesas mínimas ----------
 // o que é preciso para viver: sugestão pela categoria; a escolha e os valores ajustados ficam na configuração
 let minAno=null, minAvulsos=false;
-const cfgMin=()=>({itens:{},extras:[],...S.cfg.minimas});
+const cfgMin=()=>({itens:{},extras:[],pct:[10,15],...S.cfg.minimas});
 function essencial(cat,sub){
   if(/manuten|presentes$|^presentes/i.test(sub)&&!/mercado/i.test(sub))return false;
   if(/^(moradia|condom[ií]nio|mercado|impostos)$/i.test(cat))return true;
-  return /mercado|farm[aá]cia|consultas|plano de sa|combust|impostos e doc|seguro|transporte p[uú]blico/i.test(sub);
+  return /mercado|farm[aá]cia|consultas|plano de sa|combust|seguro|transporte p[uú]blico/i.test(sub);
 }
 function despesasAno(ano){
   const m=new Map(), cfg=cfgMin();
   for(const x of S.lanc){
     if(x.tipo!=='mov'||x.sal||anoDe(x)!==ano||/^(poupan|reembolso|desconto|sal[aá]rio)/i.test(x.cat||''))continue;
+    if(/carro/i.test(x.cat||'')&&!/p[uú]blico/i.test(x.sub||''))continue; // sem emprego o carro seria vendido
     const v=-valorDe(x); if(!(v>0))continue;
     const nome=String(x.desc||'').replace(/\s*\(?\d+\s*(\/\s*\d+)?\)?\s*$/,'').trim()||x.desc, k=semAcento(nome);
     let d=m.get(k); if(!d)m.set(k,d={k,nome,cat:x.cat||'Outros',sub:x.sub||'',total:0,meses:new Set()});
@@ -1921,23 +1929,27 @@ function telaMinCfg(){
   const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small>${d.meses.size===1?'uma vez no ano':d.meses.size+' meses no ano'}${d.valor!==d.auto?` · planilha: ${nf(d.auto)}`:''}</small></span><input data-minv="${esc(d.k)}" inputmode="decimal" value="${nf(d.valor)}" aria-label="Valor por mês de ${esc(d.nome)}"></div>`;
   const avulso=d=>!d.on&&d.meses.size<3&&cfgMin().itens[d.k]===undefined;
   const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span>${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
-  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha.</div></div>
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha. Gastos com carro ficam de fora.</div></div>
+  <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
   <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span><b>${nf(e.valor)}</b></div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor por mês</label><input id="mval" inputmode="decimal" placeholder="0,00"><button type="button" id="mad">+ Incluir</button></div>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
   $('#mavu').ontoggle=e=>{minAvulsos=e.target.open};
   const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
+  main.querySelectorAll('[data-minp]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value.replace('%',''));if(v===null)return telaMinCfg();const c=cfgMin();c.pct=c.pct.map((p,i)=>i===+e.dataset.minp?Math.abs(v):p);gravarMin(c);telaMinCfg()}});
   main.querySelectorAll('[data-mink]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mink,on=b.getAttribute('aria-pressed')!=='true';muda(k,i=>i.on=on)});
   main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);muda(e.dataset.minv,i=>{if(v===null)delete i.v;else i.v=Math.abs(v)})}});
   main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c);telaMinCfg()});
   $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value);if(!n||!v)return avisar('Informe o nome e o valor.');const c=cfgMin();c.extras=[...c.extras,{n,v:Math.abs(v)}];gravarMin(c);telaMinCfg()};
 }
 function telaMinFim(){
-  const {dentro,todas}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0);
-  main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="kpis">${kpi('Por mês',inteiro(total))}${kpi('Por ano',inteiro(total*12))}${kpi('Reserva de 6 meses',inteiro(total*6))}${kpi('Reserva de 12 meses',inteiro(total*12))}</div>
-  <div class="card"><b>Despesas mínimas · ${anoMin()}</b><table class="ttab"><tr><th></th><th>Mês</th><th>Ano</th></tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th><td>${inteiro(t)}</td><td>${inteiro(t*12)}</td></tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}</small></th><td>${inteiro(d.valor)}</td><td>${inteiro(d.valor*12)}</td></tr>`).join('')}`).join('')}<tr class="tt"><th>Total</th><td>${inteiro(total)}</td><td>${inteiro(total*12)}</td></tr></table>
-  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança, é ${inteiro(todas)} por mês.</div></div>`;
+  const {dentro,todas}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), f=[1,...cfgMin().pct.map(p=>1+p/100)];
+  const cels=v=>f.map(x=>`<td>${inteiro(v*x)}</td>`).join('');
+  main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="card"><b>Despesas mínimas · ${anoMin()}</b><div class="m">Valores por mês. As colunas com percentual são a folga de segurança.</div>
+  <table class="ttab mtab"><tr><th></th><th>Hoje</th>${cfgMin().pct.map(p=>`<th>+${String(p).replace('.',',')}%</th>`).join('')}</tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th>${cels(t)}</tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}</small></th>${cels(d.valor)}</tr>`).join('')}`).join('')}
+  <tr class="tt tot"><th>Total por mês</th>${cels(total)}</tr><tr class="tt"><th>Por ano</th>${cels(total*12)}</tr><tr><th>Reserva de 6 meses</th>${cels(total*6)}</tr></table>
+  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança e sem carro, é ${inteiro(todas)} por mês.</div></div>`;
   ligaMin(telaMinFim);
 }
 // ---------- prestação de contas ----------
@@ -2483,5 +2495,5 @@ function lerConfig(txt){const o={};for(const[,k,v]of txt.matchAll(/["']?(\w+)["'
   }
   try{db=window.__DB||await firebase(cfg)}catch(e){main.textContent='Erro ao carregar o Firebase: '+e.message;return}
   db.iniciar(()=>{ if(!dlg.open&&!main.contains(document.activeElement?.matches('input,select')?document.activeElement:null))render(); else{ if(view==='plan')lista(); mesesTopo(); agendarEq(); } },
-    ()=>{$('#add').hidden=true;$('#fora').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
+    ()=>{usarTela(telaGeral);telaGuardada.innerHTML='';chavePlan=null;$('#add').hidden=true;$('#fora').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
 })();
