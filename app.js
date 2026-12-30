@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.108';
+const VERSAO='1.109';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1656,7 +1656,7 @@ async function aplicarPatrimonio(d){
 }
 // ---------- testamento ----------
 // nomes, bens e percentuais ficam no banco (meta/testamento), nunca no código
-let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',matricula:'',testamenteiro:'',data:''};
+let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',data:''};
 let testValores=false; // só para imprimir: não é salvo
 const gravarTest=()=>{clearTimeout(testTempo);testTempo=setTimeout(()=>gravar([['set','meta/testamento',S.test]]),700)};
 async function aplicarTestamento(d){
@@ -1800,14 +1800,13 @@ function textoTest(){
   ${cl('2. Família',`Declaro que sou casado com ${nm(conj.id)}${filhos.length?`, que tenho como descendente ${e_(filhos.map(p=>nm(p.id)))}`:''}${filhos.length?'':', que não tenho filhos nem dependentes'}${pais.length?` e que são meus pais ${e_(pais.map(p=>nm(p.id)))}`:''}.`)}
   ${cl('3. Meação e legítima',`A meação sobre os bens comuns pertence exclusivamente a ${nm(conj.id)}, por direito próprio, e não aos seus descendentes. Ela não integra esta disposição e abrange os bens adquiridos durante o casamento, os rendimentos dos investimentos e o que foi poupado do salário no período.`,`Este testamento respeita a legítima dos herdeiros necessários (arts. 1.845 e 1.846). O que for atribuído a herdeiro necessário serve primeiro para compor a sua legítima. Se a divisão aqui prevista não bastar para completá-la, determino, na forma do art. 1.967, § 2º, que a diferença saia nesta ordem, sempre em proporção e só no necessário: primeiro dos investimentos destinados a quem não é herdeiro necessário; depois dos investimentos que excederem a legítima de quem é; e somente então dos demais bens.`)}
   ${cl('4. Beneficiários',...c.grupos.map(g=>`<b>${esc(g.nome)}</b>: ${g.camadas.map((k,i)=>(i?'na falta, ':'')+e_(k.m.map(nm))).join('; ')}. Os que estiverem na mesma posição dividem em partes iguais, e a parte de quem falecer antes de mim, renunciar ou não puder receber passa aos demais da mesma posição.`),'Um grupo só recebe se ao menos um de seus integrantes estiver vivo na data do meu falecimento.')}
-  ${cl('5. Imóveis, veículo e outros bens',...outros.map(b=>(b.clausula||`${b.texto}: deixo ${ordem(b.ordem)}.`).replace('{resto}',()=>ordem(b.ordem.slice(1))).replace('{matricula}',()=>lac(d.matricula,'matrícula e cartório do apartamento')).replace('{placa}',()=>lac(d.placa,'placa'))),conj?'O direito real de habitação do cônjuge sobre o imóvel de residência da família fica preservado (art. 1.831).':'')}
+  ${cl('5. Imóveis, veículo e outros bens',...outros.map(b=>(b.clausula||`${b.texto.includes('{matricula}')?'O '+b.nome[0].toLowerCase()+b.nome.slice(1):b.texto}: deixo ${ordem(b.ordem)}.`).replace('{resto}',()=>ordem(b.ordem.slice(1))).replace('{placa}',()=>lac(d.placa,'placa'))),conj?'O direito real de habitação do cônjuge sobre o imóvel de residência da família fica preservado (art. 1.831).':'')}
   ${cl('6. Investimentos',`Consideram-se investimentos todos os saldos em contas, aplicações, ações, fundos, moedas e demais ativos financeiros, no Brasil ou no exterior, existentes na data do meu falecimento, incluindo os mantidos em ${e_(c.instituicoes.map(esc))} e em quaisquer outras instituições. Respeitadas a meação e a legítima, a parte que me couber será assim dividida:`,
     ...(c.regime==='parcial'?[`Para esta partilha, o saldo existente em ${dt(c.corte)}, véspera do casamento, corrigido pelo IPCA até o meu falecimento, é bem particular meu (se o saldo existente for menor, considera-se o existente). O que exceder esse valor é bem comum: metade cabe a ${nm(conj.id)} como meação, e a outra metade, que é minha, segue as mesmas proporções abaixo.`]:[]),
     ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))}${r.pctSem&&usaSem(r)&&Object.keys(r.pct).some(g=>r.pct[g]!==r.pctSem[g])?`; porém, se ${nm(conj.id)} não me sobreviver, ${e_(Object.entries(r.pctSem).map(([g,p])=>`${p}% ${AO(g)}`))}`:''};`))}
   ${cl('7. Demais bens e falta de beneficiários',`Os bens não mencionados seguem esta ordem: ${ordem(c.bens.find(b=>b.id==='outros').ordem)}.`,'Somente se faltarem todos os beneficiários deste documento, os bens passam aos meus parentes mais próximos, na ordem de vocação hereditária (art. 1.829).')}
   ${cl('8. Beneficiário menor',mn?`O único beneficiário menor de idade é ${mn.rotulo} ${nm(mn.id)}. Enquanto for menor, o que ele receber será administrado por ${mn.curadores.map((k,i)=>(i?'na falta, por ':'')+grupoCur(k.m)).join('; ')}; se todos eles faltarem, por ${terceiro}. Nomeio-os, nessa ordem, curadores especiais (art. 1.733, § 2º).`:`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${terceiro}, que nomeio curador especial (art. 1.733, § 2º).`)}
-  ${cl('9. Testamenteiro',`Nomeio testamenteiro ${lac(d.testamenteiro,'nome do testamenteiro')}, a quem caberá cumprir estas disposições.`)}
-  ${cl('10. Pedido à minha família','Quero que este documento seja cumprido mesmo que eu não o tenha registrado em cartório. Peço à minha família e a todos os beneficiários que façam valer o que está escrito aqui, inclusive formalizando por acordo entre si, no inventário, tudo o que a lei não garantir por si só.')}
+  ${cl('9. Pedido à minha família','Quero que este documento seja cumprido mesmo que eu não o tenha registrado em cartório. Peço à minha família e a todos os beneficiários que façam valer o que está escrito aqui, inclusive formalizando por acordo entre si, no inventário, tudo o que a lei não garantir por si só.')}
   <p>${esc(c.cidade)}, ${lac(d.data,'data da assinatura')}.</p><p class="ass">______________________________<br>${esc(c.testador)}</p>`;
 }
 const membrosDe=g=>tgrupo(g).camadas.flatMap(k=>k.m);
@@ -1827,7 +1826,14 @@ function usaSem(r){
   c.vivos=vivos; try{return tregra()===r}finally{c.vivos=salvo}
 }
 function faltaCom(r,p,sem){const g=Object.keys(r.pct), k=chave(sem), salvo=r[k]; r[k]={[g[0]]:p,[g[1]]:100-p}; try{return cenario(r,sem).falta}finally{if(salvo===undefined)delete r[k];else r[k]=salvo}}
+const assinTest=()=>{const c=S.test;return JSON.stringify([VERSAO,c.regime,c.ipca,saldoCorte(),c.bens.map(b=>[b.id,valorBem(b),b.comum,b.ordem]),c.pessoas.map(p=>[p.id,p.papel]),c.grupos.map(g=>g.camadas),c.regras.map(x=>[x.com,x.sem,x.base||x.pct])])};
 function pctCorreto(r,sem){
+  const c=S.test, assin=assinTest(), k=c.regras.indexOf(r)+(sem?'s':'c');
+  if(c.calc?.assin!==assin)c.calc={assin,r:{}};
+  if(!c.calc.r[k]){c.calc.r[k]=buscaPct(r,sem);gravarTest()}
+  return c.calc.r[k];
+}
+function buscaPct(r,sem){
   const g=Object.keys(r.pct), base=(r.base||r.pct)[g[0]];
   let melhor=base, menor=Infinity;
   for(let d=0;d<=100;d++)for(const p of d?[base-d,base+d]:[base]){
@@ -1882,7 +1888,7 @@ const folhaTest=()=>textoTest()+(testValores?anexoTest():'');
 function telaTestFim(){
   if(!S.test?.pessoas)return semTest();
   adequaTest();
-  const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)']];
+  const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['placa','Placa do carro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)']];
   main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Atenção</b><ol class="tal"><li>Sem testemunhas e sem cartório, a lei não trata este papel como testamento. A família pode cumpri-lo por acordo, mas ninguém é obrigado.</li><li>Para obrigar, o caminho é o testamento público em cartório.</li><li>Peça a revisão de um advogado.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
   <div class="tacoes"><button type="button" class="pri" id="timp">🖨 Imprimir / salvar PDF</button><button type="button" id="tcop">Copiar texto</button></div>
