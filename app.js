@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.109';
+const VERSAO='1.110';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -556,30 +556,12 @@ function menuPagas(){
 }
 function alternarFiltros(){filtrosAbertos=!filtrosAbertos;$('#filtros').hidden=!filtrosAbertos;marcaFiltro()}
 let posPlan=[0,0]; // onde a planilha estava antes de redesenhar
-// só os meses na vista são desenhados; os seguintes entram ao rolar e os anteriores pelo botão
-let planIni=1, planFim=2, planAno=0;
-const tudoNaPlan=()=>!!filtro||catsF.size>0||modoPg==='pagos'; // ao filtrar, procura no ano inteiro
-const botaoAntes=m=>`<tbody class="ant"><tr><td colspan="30" class="esq"><button type="button" data-ant="1">▲ Mostrar ${MES[m-2]}</button></td></tr></tbody>`;
-function completa(){
-  const w=$('.planw'); if(!w||!w.clientHeight||tudoNaPlan())return;
-  while(planFim<12&&w.scrollHeight-w.scrollTop-w.clientHeight<600) w.firstElementChild.insertAdjacentHTML('beforeend',corpoMes(++planFim,''));
-}
 function lista(){
   const el=$('#lista'); if(!el)return; const antigo=$('.planw'), pos=antigo?[antigo.scrollLeft,antigo.scrollTop]:posPlan, f=norm(filtro);
-  if(planAno!==anoP){planAno=anoP;planIni=1;planFim=2}
-  const [a,b]=tudoNaPlan()?[1,12]:[planIni,planFim];
-  el.innerHTML=`<div class="planw"><table class="plan">${a>1?botaoAntes(a):''}${Array.from({length:b-a+1},(_,i)=>corpoMes(a+i,f)).join('')}</table></div>`;
+  el.innerHTML=`<div class="planw"><table class="plan">${MES.map((_,i)=>corpoMes(i+1,f)).join('')}</table></div>`;
   const w=$('.planw');w.scrollLeft=pos[0];w.scrollTop=pos[1];
-  w.onscroll=completa; completa(); w.scrollTop=pos[1];
-  w.onclick=e=>{if(!e.target.closest('[data-ant]'))return; e.stopPropagation();
-    w.querySelector('tbody.ant').remove(); planIni--; w.firstElementChild.insertAdjacentHTML('afterbegin',(planIni>1?botaoAntes(planIni):'')+corpoMes(planIni,'')); w.scrollTop=0; marcaMes()};
 }
-function irMes(m){
-  if(!$('.planw'))return;
-  if(!$('#m'+m)){planIni=m;planFim=Math.min(12,m+1);lista()}
-  const w=$('.planw'),t=$('#m'+m); if(!t)return;
-  w.scrollTop+=t.getBoundingClientRect().top-w.getBoundingClientRect().top; completa(); w.scrollIntoView({block:'nearest'});
-}
+function irMes(m){const w=$('.planw'),t=$('#m'+m);if(!w||!t)return;w.scrollTop+=t.getBoundingClientRect().top-w.getBoundingClientRect().top;w.scrollIntoView({block:'nearest'})}
 const curto=v=>Math.abs(v)>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(v).toLocaleString('pt-BR');
 const inteiro=v=>F_INT.format(Math.round(v));
 const kpi=(rotulo,valor,extra='',cls='')=>`<div class="kpi"><small>${rotulo}</small><b class="${cls}">${valor}</b>${extra?`<span>${extra}</span>`:''}</div>`;
