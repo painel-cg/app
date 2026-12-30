@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.137';
+const VERSAO='1.138';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2813,7 +2813,7 @@ const brData=s=>s?s.split('-').reverse().join('/'):'';
 function formulario(x,tipo,ini={}){
   const novo=!x, anoF=x?anoDe(x):view==='plan'?anoP:anoSel??anoPadrao(), temProx=S.lanc.some(y=>anoDe(y)===anoF+1), contas=S.cfg.contas.map(c=>[c.id,c.nome]), meses=MES.map((n,i)=>[i+1,n.slice(0,3)]), m1=S.cfg.meios[0];
   tipo=tipo||(!x?'gasto':x.tipo==='transf'?'transf':x.sal?'sal':valorDe(x)>0||(x.ent&&!valorDe(x))?'rec':'gasto');
-  const t=tipo==='transf', sl=tipo==='sal', gasto=tipo==='gasto', usd=x?.moeda==='USD';
+  const t=tipo==='transf', sl=tipo==='sal', gasto=tipo==='gasto', temMeio=!t&&!sl, usd=x?.moeda==='USD';
   const irmaos=x?.grupo?S.lanc.filter(y=>y.grupo===x.grupo&&y.id!==x.id):[];
   const v0=x?Math.abs(usd?x.valorUsd:valorDe(x)):null;
   const mes0=x?.mes??ini.mes??(view==='plan'&&mesVigente()>=1&&mesVigente()<=12?mesVigente():1);
@@ -2833,7 +2833,7 @@ function formulario(x,tipo,ini={}){
    <div id="vt">${pills('vtipo',[['total','O valor é o total'],['cada','O valor é de cada parcela']],'total')}</div><div class="conv" id="previa"></div></div>`:''}
   <label id="lm">Mês</label>${pills('mes',meses,mes0)}<div class="entra"><span id="onde"></span></div>
   ${t?`<label>De</label>${pills('conta',contas,x?.conta??ini.conta??DE)}<label>Para</label>${pills('para',contas,x?.para??ini.para??PARA)}`:
-   `${gasto?`<label id="lmeio">Meio de pagamento <span class="faltameio" hidden>· escolha um</span></label>${pills('meio',S.cfg.meios.map(m=>[m.id,m.nome]),x?.meio??'')}`:''}
+   `${temMeio?`<label id="lmeio">${gasto?'Meio de pagamento':'Meio (no estorno, o cartão)'} <span class="faltameio" hidden>· escolha um</span></label>${pills('meio',S.cfg.meios.map(m=>[m.id,m.nome]),x?.meio??'')}`:''}
     <label>${gasto?'Sai da conta':'Entra na conta'}</label>${pills('conta',contas,x?.conta??(gasto?m1.conta:DE))}
     ${sl?'':`<label>Categoria</label>${pills('cat',S.cfg.categorias.filter(c=>c.nome!=='Transferência').map(c=>[c.nome,c.nome]),x?.cat??(gasto?'Outros':'Reembolsos'),true)}<label>Subcategoria</label><select name="sub"></select>`}`}
   ${!novo?`<label>Parcela</label><input name="parcela" value="${esc(x.parcela)}" placeholder="à vista">`:''}
@@ -2849,11 +2849,11 @@ function formulario(x,tipo,ini={}){
   const diaR=()=>sl?0:Number(el.diar.value)||0;
   // a data da compra vale mais que o dia recorrente
   const dia=()=>sl?(+R('q')===1?15:30):Number(dataIso().slice(8,10))||diaR();
-  const noCartao=()=>gasto&&ehCartao(meio(R('meio')));
+  const noCartao=()=>temMeio&&ehCartao(meio(R('meio')));
   // mês sugerido pela data: compra de antes de 2027 entra em janeiro; no cartão, depois do vencimento passa ao mês seguinte
   const sugerirMes=()=>{if(mesManual||!dataIso())return; const[ano,m,d]=dataIso().split('-').map(Number);
     marca('mes',ano<anoF?1:ano>anoF?12:Math.min(12,noCartao()&&d>vencDe(meio(R('meio')))?m+1:m))};
-  const q=()=>{if(sl)return +R('q'); const k=gasto?meio(R('meio')):null;
+  const q=()=>{if(sl)return +R('q'); const k=temMeio?meio(R('meio')):null;
     if(!novo&&!mudouData&&R('meio')===x.meio)return x.q;
     if(ehCartao(k))return vencDe(k)>15?2:1; if(!sl&&dataIso()&&dataIso()<iso(+R('mes'),1,anoF))return 1; return dia()?(dia()>15?2:1):ini.q??1};
   // data gravada no lançamento do mês m
@@ -2861,11 +2861,11 @@ function formulario(x,tipo,ini={}){
   const dataCompra=m=>sl?dataEm(m):dataIso()?brData(dataIso()):diaR()?String(diaR()):'';
   // dia gravado em cada mês de um lançamento que repete (ou de parcelas sem data da compra)
   const diaDoMes=m=>sl?dataEm(m):dia()?String(dia()):'';
-  const semMeio=()=>gasto&&!R('meio')&&!x?.meio;
+  const semMeio=()=>temMeio&&!R('meio')&&!x?.meio;
   const atualizar=()=>{
     const falta=semMeio(); $('#ok').classList.toggle('falta',falta); const fm=f.querySelector('.faltameio'); if(fm)fm.hidden=!falta;
     const us=R('moeda')==='USD'; $('#cambio').hidden=!us; $('#conv').textContent=us&&isFinite(reais())?'= '+brl(reais()):'';
-    const rep=novo?R('rep'):'vista', m=+R('mes'), kc=gasto?meio(R('meio')):null;
+    const rep=novo?R('rep'):'vista', m=+R('mes'), kc=temMeio?meio(R('meio')):null;
     if(!sl)$('#qualdia').textContent=dataIso()&&diaR()?`Vale o dia ${dia()}, da data da compra.`:'';
     $('#lm').textContent=rep==='parc'?'Mês da primeira parcela':rep==='fixo'?'A partir de':noCartao()?'Mês da fatura':'Mês';
     $('#onde').textContent=`Entra em ${MES[m-1]}${ehCartao(kc)?`, vence ${dd(vencDe(kc),m)}`:''}, ${sl?(q()===1?'salário do dia 15':'salário do fim do mês'):q()===1?'1ª quinzena':'2ª quinzena'}`;
@@ -2890,7 +2890,7 @@ function formulario(x,tipo,ini={}){
     marca('cat',igual?.cat??(porPalavra!=='Outros'?porPalavra:sugestoes[0]?.cat??'Outros'));
   }
   $('#sug').onclick=e=>{const b=e.target.closest('[data-sug]');if(!b)return;e.stopPropagation();const y=sugestoes[b.dataset.sug];
-    el.desc.value=y.desc; if(!t){ if(!sl)marca('cat',y.cat); if(gasto&&!novo)marca('meio',y.meio); if(!gasto||!novo||!R('meio'))marca('conta',y.conta) } else {marca('conta',y.conta);marca('para',y.para)}
+    el.desc.value=y.desc; if(!t){ if(!sl)marca('cat',y.cat); if(temMeio&&!novo)marca('meio',y.meio); if(!temMeio||!novo||!R('meio'))marca('conta',y.conta) } else {marca('conta',y.conta);marca('para',y.para)}
     catManual=true; $('#sug').innerHTML=''; atualizar(); subcategoria()};
   let subManual=false;
   function subcategoria(){const el_=f.querySelector('[name=sub]');if(!el_)return;const c=R('cat'), atual=subManual?el_.value:(subDaDesc(el.desc.value,c)||(x&&x.cat===c?x.sub:''));el_.innerHTML=opSubs(c,atual)}
@@ -2920,7 +2920,7 @@ function formulario(x,tipo,ini={}){
     if(!x?.auto&&el.valor.value&&!(val>=0))return avisar('Informe um valor válido.');
     if(t&&R('conta')===R('para'))return avisar('Escolha contas diferentes.');
     const sinal=gasto?-1:1, valor=r2(Math.abs(val||0)*sinal)||0, pago=el.pago.checked;
-    const comum={tipo:t?'transf':'mov',desc:el.desc.value.trim(),valor,conta:R('conta'),cat:t?'Transferência':sl?'Salário':R('cat'),meio:gasto?R('meio')??x?.meio:'conta',sal:sl,obs:el.obs.value.trim(),
+    const comum={tipo:t?'transf':'mov',desc:el.desc.value.trim(),valor,conta:R('conta'),cat:t?'Transferência':sl?'Salário':R('cat'),meio:temMeio?R('meio')??x?.meio:'conta',sal:sl,obs:el.obs.value.trim(),
       moeda:us?'USD':'BRL',valorUsd:us?digitado||0:null,cotacao:cot,para:t?R('para'):null,ent:!gasto&&!t};
     comum.sub=f.querySelector('[name=sub]')?.value??subDaDesc(comum.desc,comum.cat);
     const cfg={...S.cfg}; let mudouCfg=false;
