@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.100';
+const VERSAO='1.101';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1729,20 +1729,23 @@ function resultadoTest(){
 }
 function telaTestCfg(){
   if(!S.test?.pessoas)return semTest();
+  adequaTest();
   const c=S.test, y=scrollY, pill=(at,on,txt)=>`<button type="button" ${at} class="${on?'on':''}">${txt}</button>`, regra=tregra(), rot=g=>g.map(x=>tgrupo(x).nome).join(' + ');
   const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
     ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
   main.innerHTML=`${irTest('testfim','Ver o texto final →')}<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
-  <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?`<input type="range" min="0" max="100" step="5" value="${r.pct[g[0]]}" data-tr="${i}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${x}">${r.pct[x]}%</b></span>`).join('')}</div>`:`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}<div id="tlei-${i}">${leiRegra(r)}</div></div>`}).join('')}</div>
+  <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?`<input type="range" min="0" max="100" step="1" value="${r.pct[g[0]]}" data-tr="${i}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${x}">${r.pct[x]}%</b></span>`).join('')}</div>`:`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}<div id="tlei-${i}">${leiRegra(r,i)}</div></div>`}).join('')}</div>
   <div class="card"><b>Cenário: quem está vivo</b><div class="m">Toque para simular a falta de alguém.</div><div class="pills seg tviv">${c.pessoas.map(p=>pill(`data-tp="${p.id}"`,tvivo(p.id),esc(p.curto))).join('')}</div>
     ${c.pessoas.filter(p=>p.papel==='filho').map(p=>`<label>Nome completo do filho</label><input data-tn="${p.id}" value="${esc(p.nome)}">`).join('')}</div>
   <div class="card"><b>Bens</b><div class="m">Regime do casamento (confira na certidão)</div><div class="pills seg rolar">${[['parcial','Comunhão parcial'],['universal','Comunhão universal'],['separacao','Separação total']].map(([k,n])=>pill(`data-trg="${k}"`,c.regime===k,n)).join('')}</div>${c.bens.map(bem).join('')}</div>
   ${c.alertas?.length?`<div class="card"><b>Furos encontrados no seu texto</b><ol class="tal">${c.alertas.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>`:''}`;
   ligaIrTest();
+  const ligaFix=()=>main.querySelectorAll('[data-tfix]').forEach(b=>b.onclick=e=>{e.stopPropagation();const r=c.regras[b.dataset.tfix];r.manual=false;gravarTest();telaTestCfg()});
   const muda=()=>{gravarTest();telaTestCfg()}, q=s=>main.querySelectorAll(s);
-  q('[data-tr]').forEach(e=>e.oninput=()=>{const r=c.regras[e.dataset.tr],g=Object.keys(r.pct);r.pct={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${e.dataset.tr}-${x}"]`).textContent=r.pct[x]+'%');$('#tlei-'+e.dataset.tr).innerHTML=leiRegra(r);$('#tres').innerHTML=resultadoTest();gravarTest()});
+  ligaFix();
+  q('[data-tr]').forEach(e=>e.oninput=()=>{const r=c.regras[e.dataset.tr],g=Object.keys(r.pct);r.base??={...r.pct};r.manual=true;r.pct={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${e.dataset.tr}-${x}"]`).textContent=r.pct[x]+'%');$('#tlei-'+e.dataset.tr).innerHTML=leiRegra(r,e.dataset.tr);ligaFix();$('#tres').innerHTML=resultadoTest();gravarTest()});
   q('[data-tp]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.vivos={...c.vivos,[e.dataset.tp]:!tvivo(e.dataset.tp)};muda()});
   q('[data-trg]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.regime=e.dataset.trg;muda()});
   q('[data-tb]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.bens.find(b=>b.id===e.dataset.tb).comum=e.dataset.v==='1';muda()});
@@ -1785,18 +1788,41 @@ function cenario(r,semConj){
   r.sem.forEach(g=>membrosDe(g).forEach(id=>vivos[id]=false)); if(semConj)vivos[j.id]=false;
   c.vivos=vivos; try{return calcTest()}finally{c.vivos=salvo}
 }
-// percentuais que valem hoje, depois do ajuste à lei
-function leiRegra(r){
-  const c=S.test, conj=c.pessoas.find(p=>p.papel==='conjuge'), casos=temConj(r)?[false,true]:[false];
-  return casos.map(semConj=>{
-    const x=cenario(r,semConj), bi=x.bens.find(b=>b.b.fonte==='inv'); if(!bi||bi.her<1)return'';
-    const rot=casos.length>1?`${semConj?'Sem':'Com'} ${esc(tcurto(conj.id))}: `:'';
-    if(x.falta<.5)return `<div class="m">${rot}✓ respeita a lei</div>`;
-    let acum=0; const partes=r.com.map((g,k)=>{const ids=new Set(membrosDe(g));let v=0,extra=0;for(const y of x.linhas.filter(y=>ids.has(y.id))){v+=y.final[bi.b.id]||0;for(const[b,n]of Object.entries(y.final))if(b!==bi.b.id)extra+=n-(y.orig[b]||0)}
-      const p=k===r.com.length-1?100-acum:Math.round(v/bi.her*100); acum+=p;
-      return `${esc(tgrupo(g).nome)} <b>${p}%</b>${extra>.5?` + ${inteiro(extra)} dos outros bens`:''}`});
-    return `<div class="m tajuste">${rot}⚖ pela lei, hoje: ${partes.join(' · ')}</div>`;
-  }).join('');
+// um percentual só por situação: o mais próximo do documento que respeita a lei (com o cônjuge vivo)
+const prontoTest=()=>!!(S.inv&&S.pat&&S.irpf)&&(S.test.regime!=='parcial'||saldoCorte()>0)&&S.test.bens.some(b=>b.fonte==='inv'&&valorBem(b)>0);
+function faltaCom(r,p){const g=Object.keys(r.pct), salvo=r.pct; r.pct={[g[0]]:p,[g[1]]:100-p}; try{return cenario(r,false).falta}finally{r.pct=salvo}}
+function pctCorreto(r){
+  const g=Object.keys(r.pct), base=(r.base||r.pct)[g[0]];
+  let melhor=base, menor=Infinity;
+  for(let d=0;d<=100;d++)for(const p of d?[base-d,base+d]:[base]){
+    if(p<0||p>100)continue; const f=faltaCom(r,p);
+    if(f<.5)return{p,falta:0};
+    if(f<menor-.5){menor=f;melhor=p}
+  }
+  return{p:melhor,falta:menor};
+}
+// aplica o percentual legal nas situações que você não mexeu à mão
+function adequaTest(){
+  if(!prontoTest())return;
+  let mudou=false;
+  for(const r of S.test.regras){
+    const g=Object.keys(r.pct); if(g.length<2)continue;
+    if(!r.base){r.base={...r.pct};mudou=true}
+    if(r.manual)continue;
+    const {p}=pctCorreto(r); if(p!==r.pct[g[0]]){r.pct={[g[0]]:p,[g[1]]:100-p};mudou=true}
+  }
+  if(mudou)gravarTest();
+}
+function leiRegra(r,i){
+  const g=Object.keys(r.pct); if(g.length<2)return'';
+  if(!prontoTest())return'<div class="m">Preencha os valores para conferir a lei.</div>';
+  const c=pctCorreto(r), atual=r.pct[g[0]], par=p=>`${esc(tgrupo(g[0]).nome)} <b>${p}%</b> · ${esc(tgrupo(g[1]).nome)} <b>${100-p}%</b>`, botao=`<button type="button" class="tfix" data-tfix="${i}">Usar o correto</button>`;
+  const falta=faltaCom(r,atual);
+  if(falta>c.falta+.5)return `<div class="talerta">⚠ Assim fere a lei. O correto seria ${par(c.p)}.${botao}</div>`;
+  if(c.falta>.5)return `<div class="talerta">⚠ Só o percentual não basta: faltam ${inteiro(c.falta)}, que saem dos outros bens pela cláusula do item 3.</div>`;
+  if(atual!==c.p)return `<div class="m">✓ Respeita a lei. O mais próximo do seu documento é ${par(c.p)}.${botao}</div>`;
+  const b=r.base?.[g[0]];
+  return `<div class="m">✓ Respeita a lei${b!=null&&b!==atual?` (no seu documento: ${b}% e ${100-b}%)`:''}</div>`;
 }
 // valores de hoje em cada situação do item 6 (só informativo)
 function anexoTest(){
@@ -1817,6 +1843,7 @@ function anexoTest(){
 const folhaTest=()=>textoTest()+(testValores?anexoTest():'');
 function telaTestFim(){
   if(!S.test?.pessoas)return semTest();
+  adequaTest();
   const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)']];
   main.innerHTML=`${irTest('testcfg','← Voltar para Configuração')}<div class="card tavisa"><b>Atenção</b><ol class="tal"><li>Sem testemunhas e sem cartório, a lei não trata este papel como testamento. A família pode cumpri-lo por acordo, mas ninguém é obrigado.</li><li>Para obrigar, o caminho é o testamento público em cartório.</li><li>Peça a revisão de um advogado.</li></ol></div>
   <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
