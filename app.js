@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.88';
+const VERSAO='1.89';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -187,6 +187,12 @@ function abrirPagina(v){
   view=v;menu(false);render();
 }
 let anoInicial=false;
+// alerta flutuante quando a tela é de um ano que não é o corrente
+function avisoAno(){
+  const b=$('#fora'), y=view==='plan'||PAGINAS[view]?anoDaTela(view):null, atual=anoPadrao(), v=view;
+  b.hidden=!y||y===atual; if(b.hidden)return;
+  b.textContent=`⚠ Você está em ${y} · voltar a ${atual}`; b.onclick=()=>abrirAno(atual,v);
+}
 function render(){
   if(!anoInicial&&S.lanc.length){anoInicial=true;anoP=anoPadrao()}
   const pw=$('.planw'); if(pw)posPlan=[pw.scrollLeft,pw.scrollTop];
@@ -198,6 +204,7 @@ function render(){
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
   const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,config:telaConfig}[view];
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
+  avisoAno();
   if(tela)tela(); else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
   // ao abrir, a planilha já vai para o mês corrente
   if(!posicionou&&view==='plan'&&S.lanc.length){posicionou=true;const m=mesVigente();if(m>=2&&m<=12){irMes(m);const w=$('.planw');posPlan=[w.scrollLeft,w.scrollTop]}}
@@ -572,7 +579,7 @@ const pillsAno=sel=>`<div class="barra"><div class="pills seg rolar">${anos().ma
 const largGraf=()=>{const w=main.clientWidth-48;return Math.round(360*Math.max(1,w/480))};
 function telaAno(){
   const ano=anoSel??anoPadrao();
-  const liga=()=>main.querySelectorAll('[data-anosel]').forEach(b=>b.onclick=e=>{e.stopPropagation();anoSel=+b.dataset.anosel;telaAno()});
+  const liga=()=>main.querySelectorAll('[data-anosel]').forEach(b=>b.onclick=e=>{e.stopPropagation();anoSel=+b.dataset.anosel;telaAno();avisoAno()});
   if(!anosDados().has(ano)){main.innerHTML=pillsAno(ano)+`<div class="card"><b>${ano}</b><div class="m">Ainda não há lançamentos de ${ano} no portal.</div></div>`;liga();return}
   const ids=S.cfg.contas.map(c=>c.id); if(contaSel&&!ids.includes(contaSel))contaSel='';
   const valor=o=>contaSel?o[contaSel]||0:soma(o);
@@ -1701,7 +1708,7 @@ function telaPrest(){
   ${d.cartao.length?`<details><summary>Detalhe do cartão (${d.cartao.length})</summary>${d.cartao.map(c=>linha(c.id,`<small>${c.data}</small> ${esc(c.nome)}${c.parc?` <small>${esc(c.parc)}</small>`:''}`,brl(c.v),'vm')).join('')}</details>`:''}</div>
   <div class="barra">${d.itens.length?'<button class="pri" id="pimg">Enviar imagem</button><button id="ptxt">Copiar texto</button>':''}<button id="pnovo">+ Item</button></div>`;
   const clica=(s,f)=>main.querySelectorAll(s).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b)});
-  clica('[data-anosel]',b=>{anoSel=+b.dataset.anosel;telaPrest()}); clica('[data-pm]',b=>{prestM=+b.dataset.pm;telaPrest()}); clica('[data-pp]',b=>{prestP=b.dataset.pp;telaPrest()});
+  clica('[data-anosel]',b=>{anoSel=+b.dataset.anosel;telaPrest();avisoAno()}); clica('[data-pm]',b=>{prestM=+b.dataset.pm;telaPrest()}); clica('[data-pp]',b=>{prestP=b.dataset.pp;telaPrest()});
   clica('#pimg',()=>enviarImagem(d)); clica('#ptxt',()=>copiarTexto(d)); clica('#pnovo',()=>novoItemPrest(ano,m));
 }
 let catMes=0, catSel='', comPoupanca=false;
@@ -1721,7 +1728,7 @@ function telaCat(){
   const volta=main.querySelector('.quadros')&&{y:scrollY,q:[...main.querySelectorAll('.quadros>.card')].map(c=>c.scrollTop),p:[...main.querySelectorAll('.pills.rolar,.matriz')].map(c=>c.scrollLeft)};
   const nomes=nomesDonos(); if(!nomes.outro)catQuem='';
   const ano=anoSel??anoPadrao(), base=S.lanc.filter(x=>anoDe(x)===ano&&x.tipo==='mov'&&valorDe(x)<0&&(comPoupanca||x.cat!=='Poupança'));
-  const ligaAno=()=>main.querySelectorAll('[data-anosel]').forEach(b=>b.onclick=e=>{e.stopPropagation();anoSel=+b.dataset.anosel;telaCat()});
+  const ligaAno=()=>main.querySelectorAll('[data-anosel]').forEach(b=>b.onclick=e=>{e.stopPropagation();anoSel=+b.dataset.anosel;telaCat();avisoAno()});
   if(!S.lanc.some(x=>anoDe(x)===ano)){main.innerHTML=pillsAno(ano)+`<div class="card"><b>${ano}</b><div class="m">Ainda não há lançamentos de ${ano} no portal.</div></div>`;ligaAno();return}
   const todos=base.filter(x=>!catQuem||donoMeio(x)===catQuem);
   const v=x=>-valorDe(x), tot=l=>l.reduce((a,x)=>a+v(x),0);
@@ -2162,5 +2169,5 @@ function lerConfig(txt){const o={};for(const[,k,v]of txt.matchAll(/["']?(\w+)["'
   }
   try{db=window.__DB||await firebase(cfg)}catch(e){main.textContent='Erro ao carregar o Firebase: '+e.message;return}
   db.iniciar(()=>{ if(!dlg.open&&!main.contains(document.activeElement?.matches('input,select')?document.activeElement:null))render(); else{ if(view==='plan')lista(); mesesTopo(); agendarEq(); } },
-    ()=>{$('#add').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
+    ()=>{$('#add').hidden=true;$('#fora').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
 })();
