@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.91';
+const VERSAO='1.92';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -81,7 +81,7 @@ const CORES={'Condomínio':'#8e44ad','Moradia':'#2f6fd6','Carro e transporte':'#
 const cor=c=>S.cfg.categorias.find(k=>k.nome===c)?.cor||CORES[c]||'#a0a0a0';
 const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Prestação de contas'};
 // um grupo por ano com lançamentos; anos encerrados ficam recolhidos
-const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],[null,[['config','Ajustes']]]];
+const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
 const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
@@ -98,7 +98,7 @@ function htmlMenu(){
   return atuais.map(grupo).join('')+(velhos.length?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${velhos.map(grupo).join('')}</details>`:'')
     +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
-const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',apos:'Aposentadoria',config:'Ajustes'})[v];
+const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',apos:'Aposentadoria',config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
 let posicionou=false;
 function mesesTopo(){
@@ -202,7 +202,7 @@ function render(){
   $('#menu').insertAdjacentHTML('beforeend',`<div class="sec">Tema</div><div class="temas">${TEMAS.map(([k,n,c])=>`<button data-tema-op="${k}" class="${tema===k?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,config:telaConfig}[view];
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   if(tela)tela(); else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
@@ -1633,6 +1633,123 @@ async function aplicarPatrimonio(d){
       b.disc=n.disc+(guarda?' · '+guarda:''); b.va=n.va; b.vf=n.vf}}
   Object.assign(S.pat,d.pat); if(d.irpf)gravarIr(); gravarPat(); avisar(d.irpf?'Apartamento e carro atualizados.':'Histórico incluído no Patrimônio.');
 }
+// ---------- testamento ----------
+// nomes, bens e percentuais ficam no banco (meta/testamento), nunca no código
+let testTempo=null; const testDoc={rg:'',cpf:'',placa:'',nac:'',prof:'',end:'',matricula:'',testamenteiro:'',curador:'',t1:'',t2:'',t3:'',data:''}; // só para imprimir: não é salvo
+const gravarTest=()=>{clearTimeout(testTempo);testTempo=setTimeout(()=>gravar([['set','meta/testamento',S.test]]),700)};
+async function aplicarTestamento(d){
+  if(S.test?.pessoas&&!await confirmar('Substituir a configuração do testamento pela do arquivo?'))return;
+  S.test=d.cfg; await gravar([['set','meta/testamento',S.test]]); render(); avisar('Testamento carregado.');
+}
+const tvivo=id=>S.test.vivos?.[id]!==false;
+const tpes=id=>S.test.pessoas.find(p=>p.id===id);
+const tnome=id=>id==='parentes'?'Parentes mais próximos':tpes(id)?.nome||tpes(id)?.curto||id;
+const tcurto=id=>id==='parentes'?'Parentes próximos':tpes(id)?.curto||tnome(id);
+const tgrupo=id=>S.test.grupos.find(g=>g.id===id);
+const gvivos=id=>{for(const c of tgrupo(id).camadas){const v=c.m.filter(tvivo);if(v.length)return v}return[]};
+const tregra=()=>S.test.regras.find(r=>r.com.every(g=>gvivos(g).length)&&r.sem.every(g=>!gvivos(g).length));
+function valorAuto(b){
+  if(b.fonte==='imovel'||b.fonte==='carro')return S.pat?mercado(b.fonte):0;
+  if(b.fonte==='inv'){if(!S.inv||!S.pat)return 0;const l=seriePat(),a=l.find(x=>x.m===ymHoje())||l[0];return a.fin}
+  return 0;
+}
+const valorBem=b=>S.test.valores?.[b.id]??valorAuto(b);
+const saldoCorte=()=>S.test.saldoCorte??S.pat?.historico?.[S.test.corte.slice(0,7)]?.[0]??0;
+function calcTest(){
+  const c=S.test, conj=c.pessoas.find(p=>p.papel==='conjuge'), conjV=conj&&tvivo(conj.id), T={}, add=(id,v)=>{T[id]=(T[id]||0)+v};
+  let meacao=0,Hp=0,Hc=0,total=0; const bens=[];
+  for(const b of c.bens){
+    const V=valorBem(b)||0; total+=V;
+    let part=b.fonte==='inv'?Math.min(V,saldoCorte()*(1+(c.ipca||0)/100)):b.comum?0:V;
+    if(c.regime==='universal')part=0; if(c.regime==='separacao')part=V;
+    const com=V-part, me=conjV?com/2:0, her=V-me; meacao+=me; Hp+=part; Hc+=com-me;
+    let quem=[];
+    if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(r.pct))for(const id of gvivos(g))quem.push([id,her*p/100/gvivos(g).length])}
+    else{const g=b.ordem.find(g=>gvivos(g).length); if(g)for(const id of gvivos(g))quem.push([id,her/gvivos(g).length])}
+    if(!quem.length){const f=c.pessoas.filter(p=>p.papel==='filho'&&tvivo(p.id));quem=f.length?f.map(p=>[p.id,her/f.length]):[['parentes',her]]}
+    quem.forEach(([id,v])=>add(id,v)); bens.push({b,V,part,me,her,quem});
+  }
+  // legítima: o mínimo que a lei reserva aos herdeiros necessários
+  const H=Hp+Hc, R={}, filhos=c.pessoas.filter(p=>p.papel==='filho'&&tvivo(p.id)), pais=c.pessoas.filter(p=>p.papel==='ascendente'&&tvivo(p.id));
+  if(filhos.length){const conc=conjV&&c.regime!=='universal'&&Hp>0;
+    filhos.forEach(f=>R[f.id]=Hc/2/filhos.length+Hp/2/(filhos.length+(conc?1:0))); if(conc)R[conj.id]=Hp/2/(filhos.length+1)}
+  else if(pais.length){const q=conjV?H/2/(pais.length>1?3:2):0; if(conjV)R[conj.id]=q; pais.forEach(p=>R[p.id]=(H/2-q)/pais.length)}
+  else if(conjV)R[conj.id]=H/2;
+  const ids=[...new Set([...c.pessoas.map(p=>p.id),...Object.keys(T)])];
+  const falta=ids.reduce((s,id)=>s+Math.max(0,(R[id]||0)-(T[id]||0)),0), sobra=ids.reduce((s,id)=>s+Math.max(0,(T[id]||0)-(R[id]||0)),0), f=sobra?falta/sobra:0;
+  const linhas=ids.map(id=>{const t=T[id]||0,r=R[id]||0,lei=t>r?t-(t-r)*f:r, me=conjV&&id===conj.id?meacao:0;return{id,texto:t+me,lei:lei+me,me,min:r}}).filter(x=>x.texto>.5||x.lei>.5).sort((a,b)=>b.lei-a.lei);
+  return{bens,total,meacao,H,Hp,Hc,linhas,falta,legitima:Object.values(R).reduce((a,b)=>a+b,0)};
+}
+const semTest=()=>{main.innerHTML=`<div class="card"><b>Testamento</b><p class="m">Carregue o arquivo testamento.json que te enviei. Os nomes e percentuais ficam só no seu banco de dados.</p><input type="file" id="tarq" accept=".json"></div>`;$('#tarq').onchange=e=>importar(e.target.files[0])};
+function resultadoTest(){
+  const r=calcTest(), real=n=>inteiro(n), c=S.test;
+  const semCorte=c.bens.some(b=>b.fonte==='inv')&&!saldoCorte()&&c.regime==='parcial';
+  return `${semCorte?'<div class="card tavisa">⚠ Informe o saldo investido na data de corte. Sem ele, todo o investimento é tratado como bem comum.</div>':''}
+  <div class="card ${r.falta>.5?'tavisa':'tok'}"><b>${r.falta>.5?'⚠ O texto invade a legítima em '+real(r.falta):'✓ Este cenário respeita a legítima'}</b><div class="m">Herança: ${real(r.H)} · reservado por lei: ${real(r.legitima)} · livre para você dispor: ${real(r.H-r.legitima)}</div></div>
+  <div class="card"><b>Quanto cada um recebe</b><table class="ttab"><tr><th></th><th>Como você quer</th><th>Como a lei aplica</th></tr>
+  ${r.linhas.map(x=>`<tr><th>${esc(tcurto(x.id))}${x.me?`<small>inclui meação ${real(x.me)}</small>`:''}</th><td>${real(x.texto)}</td><td class="${Math.abs(x.lei-x.texto)>.5?'muda':''}">${real(x.lei)}</td></tr>`).join('')}
+  <tr class="tt"><th>Total</th><td>${real(r.total)}</td><td>${real(r.total)}</td></tr></table></div>`;
+}
+function telaTestCfg(){
+  if(!S.test?.pessoas)return semTest();
+  const c=S.test, y=scrollY, pill=(at,on,txt)=>`<button type="button" ${at} class="${on?'on':''}">${txt}</button>`, regra=tregra(), rot=g=>g.map(x=>tgrupo(x).nome).join(' + ');
+  const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
+    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><label class="merc"><span>inflação desde então</span><i>%</i><input data-tc="ipca" inputmode="decimal" value="${String(c.ipca||0).replace('.',',')}"></label>`
+    :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
+  main.innerHTML=`<div id="tres">${resultadoTest()}</div>
+  <div class="card"><b>Percentuais dos investimentos</b>${c.regras.map((r,i)=>{const g=Object.keys(r.pct);return `<div class="treg ${r===regra?'on':''}"><div>${esc(rot(r.com))}${r===regra?' · <b>cenário atual</b>':''}</div>${g.length>1?`<input type="range" min="0" max="100" step="5" value="${r.pct[g[0]]}" data-tr="${i}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${x}">${r.pct[x]}%</b></span>`).join('')}</div>`:`<div class="m">100% ${esc(tgrupo(g[0]).nome)}</div>`}</div>`}).join('')}</div>
+  <div class="card"><b>Cenário: quem está vivo</b><div class="m">Toque para simular a falta de alguém.</div><div class="pills seg tviv">${c.pessoas.map(p=>pill(`data-tp="${p.id}"`,tvivo(p.id),esc(p.curto))).join('')}</div>
+    ${c.grupos.map(g=>`<div class="m"><b>${esc(g.nome)}</b>: ${g.camadas.map(k=>k.m.map(tcurto).join(' e ')).join(', depois ')}</div>`).join('')}
+    ${c.pessoas.filter(p=>p.papel==='filho').map(p=>`<label>Nome completo do filho</label><input data-tn="${p.id}" value="${esc(p.nome)}">`).join('')}</div>
+  <div class="card"><b>Bens</b><div class="m">Regime do casamento (confira na certidão)</div><div class="pills seg rolar">${[['parcial','Comunhão parcial'],['universal','Comunhão universal'],['separacao','Separação total']].map(([k,n])=>pill(`data-trg="${k}"`,c.regime===k,n)).join('')}</div>${c.bens.map(bem).join('')}</div>
+  ${c.alertas?.length?`<div class="card"><b>Furos encontrados no seu texto</b><ol class="tal">${c.alertas.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>`:''}`;
+  const muda=()=>{gravarTest();telaTestCfg()}, q=s=>main.querySelectorAll(s);
+  q('[data-tr]').forEach(e=>e.oninput=()=>{const r=c.regras[e.dataset.tr],g=Object.keys(r.pct);r.pct={[g[0]]:+e.value,[g[1]]:100-e.value};g.forEach(x=>main.querySelector(`[data-tl="${e.dataset.tr}-${x}"]`).textContent=r.pct[x]+'%');$('#tres').innerHTML=resultadoTest();gravarTest()});
+  q('[data-tp]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.vivos={...c.vivos,[e.dataset.tp]:!tvivo(e.dataset.tp)};muda()});
+  q('[data-trg]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.regime=e.dataset.trg;muda()});
+  q('[data-tb]').forEach(e=>e.onclick=x=>{x.stopPropagation();c.bens.find(b=>b.id===e.dataset.tb).comum=e.dataset.v==='1';muda()});
+  q('[data-to]').forEach(e=>e.onclick=x=>{x.stopPropagation();const b=c.bens.find(b=>b.id===e.dataset.to);b.ordem=[e.dataset.g,...b.ordem.filter(g=>g!==e.dataset.g)];muda()});
+  q('[data-tv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);c.valores={...c.valores};if(v===null)delete c.valores[e.dataset.tv];else c.valores[e.dataset.tv]=v;gravarTest();setTimeout(telaTestCfg,0)}});
+  q('[data-tc]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const k=e.dataset.tc,v=lerValor(e.value.replace('%',''));if(v===null)delete c[k];else c[k]=v;gravarTest();setTimeout(telaTestCfg,0)}});
+  q('[data-tn]').forEach(e=>e.onchange=()=>{tpes(e.dataset.tn).nome=e.value.trim();gravarTest()});
+  scrollTo(0,y);
+}
+function textoTest(){
+  const c=S.test, d=testDoc, lac=(v,n)=>v.trim()?esc(v.trim()):`<mark>[${n}]</mark>`, dt=s=>s.split('-').reverse().join('/');
+  const e_=l=>l.length>1?l.slice(0,-1).join(', ')+' e '+l.at(-1):l[0]||'';
+  const nm=id=>tpes(id).nome?esc(tpes(id).nome):`<mark>[nome completo: ${esc(tpes(id).curto)}]</mark>`;
+  const conj=c.pessoas.find(p=>p.papel==='conjuge'), filhos=c.pessoas.filter(p=>p.papel==='filho'), pais=c.pessoas.filter(p=>p.papel==='ascendente');
+  const regime={parcial:'da comunhão parcial de bens',universal:'da comunhão universal de bens',separacao:'da separação total de bens'}[c.regime];
+  const G=g=>esc(tgrupo(g).nome), AO=g=>(tgrupo(g).a||'ao')+' '+G(g), DE=g=>(tgrupo(g).de||'do')+' '+G(g), ordem=o=>o.map((g,i)=>(i?'na falta de todos os anteriores, ':'')+AO(g)).join('; ');
+  const cl=(t,...p)=>`<h3>${t}</h3>${p.map(x=>`<p>${x}</p>`).join('')}`;
+  const outros=c.bens.filter(b=>b.fonte!=='inv');
+  return `<h2>TESTAMENTO PARTICULAR</h2>
+  <p>Eu, ${esc(c.testador)}, ${lac(d.nac,'nacionalidade')}, ${lac(d.prof,'profissão')}, portador do RG nº ${lac(d.rg,'RG')}, inscrito no CPF sob o nº ${lac(d.cpf,'CPF')}, residente e domiciliado em ${lac(d.end,'endereço completo')}, casado com ${nm(conj.id)} sob o regime ${regime} desde ${dt(c.casamento)}, em pleno gozo das minhas faculdades mentais e livre de qualquer coação, faço este testamento particular, na forma do art. 1.876 do Código Civil.</p>
+  ${cl('1. Revogação','Revogo todos os testamentos e documentos de partilha que fiz anteriormente.')}
+  ${cl('2. Família',`Declaro que sou casado com ${nm(conj.id)}${filhos.length?`, que tenho como descendente ${e_(filhos.map(p=>nm(p.id)))}`:''}${pais.length?` e que são meus pais ${e_(pais.map(p=>nm(p.id)))}`:''}.`)}
+  ${cl('3. Meação e legítima',`A meação de ${nm(conj.id)} sobre os bens comuns, inclusive sobre os rendimentos e aplicações formados durante o casamento, pertence a ela por direito próprio e não integra esta disposição.`,`Este testamento não pretende reduzir a legítima dos herdeiros necessários (arts. 1.845 e 1.846). O que aqui for atribuído a herdeiro necessário serve primeiro para compor a sua legítima, e o excedente sai da parte disponível. Se as disposições ultrapassarem a parte disponível, serão reduzidas proporcionalmente (arts. 1.967 e 1.968).`)}
+  ${cl('4. Beneficiários',...c.grupos.map(g=>`<b>${esc(g.nome)}</b>: ${g.camadas.map((k,i)=>(i?'na falta, ':'')+e_(k.m.map(nm))).join('; ')}. Os que estiverem na mesma posição dividem em partes iguais, e a parte de quem falecer antes de mim, renunciar ou não puder receber passa aos demais da mesma posição.`),'Um grupo só recebe se ao menos um de seus integrantes estiver vivo na data do meu falecimento.')}
+  ${cl('5. Imóveis, veículo e outros bens',...outros.map(b=>`${b.texto.replace('{matricula}',()=>lac(d.matricula,'matrícula e cartório do apartamento')).replace('{placa}',()=>lac(d.placa,'placa'))}: deixo ${ordem(b.ordem)}.`),conj?'O direito real de habitação do cônjuge sobre o imóvel de residência da família fica preservado (art. 1.831).':'')}
+  ${cl('6. Investimentos',`Consideram-se investimentos todos os saldos em contas, aplicações, ações, fundos, moedas e demais ativos financeiros, no Brasil ou no exterior, existentes na data do meu falecimento, incluindo os mantidos em ${e_(c.instituicoes.map(esc))} e em quaisquer outras instituições. Respeitadas a meação e a legítima, a parte que me couber será assim dividida:`,
+    ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))};`))}
+  ${cl('7. Demais bens e falta de beneficiários','Os bens não mencionados serão partilhados segundo a ordem de vocação hereditária da lei.','Faltando todos os beneficiários indicados, a herança segue a ordem de vocação hereditária (art. 1.829).')}
+  ${cl('8. Menores',`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${lac(d.curador,'nome do curador especial')}, que nomeio curador especial (art. 1.733, § 2º).`)}
+  ${cl('9. Testamenteiro',`Nomeio testamenteiro ${lac(d.testamenteiro,'nome do testamenteiro')}, a quem caberá cumprir estas disposições.`)}
+  ${cl('10. Encerramento','Este documento foi impresso sem rasuras nem espaços em branco, lido por mim em voz alta na presença de três testemunhas e por todos assinado.')}
+  <p>${esc(c.cidade)}, ${lac(d.data,'data da assinatura')}.</p><p class="ass">______________________________<br>${esc(c.testador)} (testador)</p>
+  ${[d.t1,d.t2,d.t3].map((t,i)=>`<p class="ass">______________________________<br>Testemunha ${i+1}: ${lac(t,'nome e CPF')}</p>`).join('')}`;
+}
+function telaTestFim(){
+  if(!S.test?.pessoas)return semTest();
+  const campos=[['nac','Nacionalidade'],['prof','Profissão'],['rg','RG'],['cpf','CPF'],['end','Endereço'],['matricula','Matrícula do apartamento e cartório'],['placa','Placa do carro'],['curador','Curador dos menores'],['testamenteiro','Testamenteiro'],['data','Data da assinatura (ex.: 10 de janeiro de 2027)'],['t1','Testemunha 1 (nome e CPF)'],['t2','Testemunha 2 (nome e CPF)'],['t3','Testemunha 3 (nome e CPF)']];
+  main.innerHTML=`<div class="card tavisa"><b>Antes de valer</b><ol class="tal"><li>Este texto é uma minuta. Peça a revisão de um advogado.</li><li>Só vale assinado em papel, por você e 3 testemunhas, ou lavrado em cartório (testamento público, o mais seguro).</li><li>Testemunhas não podem ser beneficiárias nem cônjuge ou parente delas.</li><li>Não pode haver campo em branco nem rasura.</li></ol></div>
+  <div class="card"><details><summary><b>Preencher dados para imprimir</b></summary><div class="m">Ficam só nesta tela. Não são salvos.</div>${campos.map(([k,n])=>`<label>${n}</label><input data-td="${k}" value="${esc(testDoc[k])}">`).join('')}</details></div>
+  <div class="pills seg"><button type="button" id="tcop">Copiar texto</button><button type="button" id="timp">Imprimir / PDF</button></div>
+  <div class="card" id="folha">${textoTest()}</div>`;
+  main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=textoTest()});
+  $('#tcop').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText($('#folha').innerText);avisar('Texto copiado.')}catch{avisar('Não consegui copiar.')}};
+  $('#timp').onclick=e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n)return avisar(`Faltam ${n} campos (marcados em amarelo). Preencha antes de imprimir.`);print()};
+}
 // ---------- prestação de contas ----------
 // os nomes ficam na configuração (no banco de dados), não no código
 const semAcento=t=>String(t).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -1818,13 +1935,13 @@ function telaConfig(){
   $('#nc').onclick=novo('Nome da conta',n=>S.cfg.contas.push({id:slug(n)+'-'+uid().slice(-3),nome:n}));
   $('#nk').onclick=novo('Nome da categoria',n=>S.cfg.categorias.push({nome:n,palavras:''}));
   $('#imp').onchange=e=>importar(e.target.files[0]);
-  $('#exp').onclick=()=>baixar('backup-gastos.json',JSON.stringify({versao:1,saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,rac:S.rac,pat:S.pat,...S.cfg,lanc:S.lanc}));
+  $('#exp').onclick=()=>baixar('backup-gastos.json',JSON.stringify({versao:1,saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,...S.cfg,lanc:S.lanc}));
   $('#csv').onclick=()=>baixar('gastos-2027.csv','\ufeffMês;Dia;Descrição;Categoria;Subcategoria;Meio;Conta;Parcela;Valor;Pago\n'+S.lanc.map(x=>[MES[x.mes-1]+'/'+anoDe(x),x.dia,x.desc,x.cat,x.sub,meio(x.meio)?.nome,nomeConta(x.conta),x.parcela,String(valorDe(x)).replace('.',','),x.pago?'sim':'não'].map(v=>{let s=String(v??'');if(/^[=+@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`}).join(';')).join('\n'));
   $('#sair').onclick=()=>db.sair();
 }
 function baixar(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
 async function importar(f){
-  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
+  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
   if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos e ajustes pelos do arquivo?'))return;
   const ids=new Set(d.lanc.map(x=>x.id));
   await gravar([...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...d.lanc.map(x=>['set','lanc/'+x.id,x]),['set','meta/saldos',d.saldos],...(d.inv?[['set','meta/invest',d.inv]]:[]),...(d.sal?[['set','meta/salario',d.sal]]:[]),...(d.rac?[['set','meta/racional',d.rac]]:[]),...(d.pat?[['set','meta/patrimonio',d.pat]]:[]),...(d.fgts?[['set','meta/fgts',d.fgts]]:[]),...(d.viagem?[['set','meta/viagem',d.viagem]]:[]),...(d.irpf?[['set','meta/irpf',d.irpf]]:[]),['set','meta/config',{contas:d.contas,meios:d.meios,categorias:d.categorias,aprendido:d.aprendido||{},pessoas:d.pessoas||d.config?.pessoas||[]}]]);
@@ -2150,6 +2267,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/patrimonio'),{includeMetadataChanges:true},d=>{S.pat=d.data()||{};S.patOk||=!d.metadata.fromCache;if(view==='pat'&&!dlg.open&&!d.metadata.hasPendingWrites&&!main.contains(document.activeElement?.closest?.('input')))telaPat()},erro),
         F.onSnapshot(ref('meta/racional'),d=>{S.rac=d.data();if(view==='racional'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaRac()},erro),
         F.onSnapshot(ref('meta/irpf'),d=>{S.irpf=d.data();if(view==='irpf'&&!dlg.open)telaIrpf()},erro),
+        F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
         F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
         F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();if(view==='fgts')telaFgts()},erro),
         F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};if(view==='invest'&&!dlg.open)telaInvest()},erro),
