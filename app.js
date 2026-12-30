@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.84';
+const VERSAO='1.85';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -764,7 +764,7 @@ function telaGerar(){
   const duv=series.filter(s=>s.grupo==='duvida'), auto=series.filter(s=>s.grupo==='auto'), fora=series.filter(s=>s.grupo==='fora');
   const faltam=duv.filter(s=>escolha(s).inc===null).length;
   const item=(s,controle)=>{const e=escolha(s), ls=linhasDe(s), l=ls.find(x=>x.mes>=e.de)||ls[0], v=valorGer(s,l), mudou=e.novo!==null||e.base||e.pct||e.meses;
-    return `<div class="gi ${e.inc===false?'nao':''}">${controle}<span data-ged="${esc(s.id)}">${esc(s.tipo==='parc'&&s.linhas.length>1?s.x.desc.trim().replace(/\s+\d+$/,''):s.x.desc.trim())} ${seloFreq(s)}<small>${esc([s.x.sal?s.x.q+'ª quinzena':meio(s.x.meio)?.nome,s.motivo].filter(Boolean).join(' · '))}${pagoTxt(s,de)}${s.tipo==='parc'&&ls[0]?.parcela&&(s.grupo!=='fora'||e.inc)?` <span class="cic">${resumoCiclo(ls,ano)}</span>`:''}${mudou?` <em>· ${e.pct?(e.pct>0?'+':'')+e.pct.toLocaleString('pt-BR')+'% ':''}${e.de>1&&(e.pct||e.novo!==null)?'a partir de '+MES[e.de-1].slice(0,3)+' ':''}${e.meses?mesesTxt(e.meses):e.novo!==null?'valor novo':e.base?'valor usual':''}</em>`:''}</small></span><button data-ged="${esc(s.id)}" class="gv ${v<0?'neg':'pos'}">${nf(v)} ✎</button></div>`};
+    return `<div class="gi ${e.inc===false?'nao':''}">${controle}<span data-ged="${esc(s.id)}">${esc(s.tipo==='parc'&&s.linhas.length>1?s.x.desc.trim().replace(/\s+\d+$/,''):s.x.desc.trim())} ${seloFreq(s)}<small>${esc([s.x.sal?s.x.q+'ª quinzena':meio(s.x.meio)?.nome,s.motivo].filter(Boolean).join(' · '))}${freqDe(s)[0]!=='me'&&!(s.tipo==='parc'&&ls[0]?.parcela)?` <b class="qd">· em ${mesesTxt([...new Set(ls.map(y=>y.mes))].sort((a,b)=>a-b))}</b>`:''}${pagoTxt(s,de)}${s.tipo==='parc'&&ls[0]?.parcela&&(s.grupo!=='fora'||e.inc)?` <span class="cic">${resumoCiclo(ls,ano)}</span>`:''}${mudou?` <em>· ${e.pct?(e.pct>0?'+':'')+e.pct.toLocaleString('pt-BR')+'% ':''}${e.de>1&&(e.pct||e.novo!==null)?'a partir de '+MES[e.de-1].slice(0,3)+' ':''}${e.meses?(freqDe(s)[0]==='me'?mesesTxt(e.meses):'mês alterado'):e.novo!==null?'valor novo':e.base?'valor usual':''}</em>`:''}</small></span><button data-ged="${esc(s.id)}" class="gv ${v<0?'neg':'pos'}">${nf(v)} ✎</button></div>`};
   const sn=s=>{const e=escolha(s);if(s.usual){const u=e.inc===true, q=e.base===s.usual;return `<div class="pills seg gsn gus">${[['u','Último '+nk(Math.abs(s.x.valor)),u&&!q],['m','Usual '+nk(s.usual),u&&q],['n','Não',e.inc===false]].map(([v,n,on])=>`<button data-gus="${esc(s.id)}" data-v_="${v}" class="${on?'on':''}">${n}</button>`).join('')}</div>`}return `<div class="pills seg gsn">${[[1,'Sim'],[0,'Não']].map(([v,n])=>`<button data-gsn="${esc(s.id)}" data-v_="${v}" class="${e.inc===!!v&&e.inc!==null?'on':''}">${n}</button>`).join('')}</div>`};
   const chk=s=>`<input type="checkbox" data-gck="${esc(s.id)}" ${escolha(s).inc?'checked':''} aria-label="Incluir">`;
   const porCat=(l,ctl)=>[...new Set(l.map(s=>s.x.cat))].map(c=>{const g=l.filter(s=>s.x.cat===c), k=ctl+c;
@@ -807,12 +807,12 @@ function editarSerie(s){
   const c=s.cic, podeRenovar=parc&&c&&!s.motivo.startsWith('anual');
   let renov=podeRenovar?(e.renov??(s.renova?0:-1)):null;
   const logo=c?((c.p0===c.n?c.m0:c.m0+c.n-c.p0))+1:0, rotLogo=c?`Logo depois (${MES[(logo-1)%12].slice(0,3)}/${String(gerDe+(logo>12?1:0)).slice(2)})`:'';
-  dlg.innerHTML=`<div class="topo"><h2>${esc(s.x.desc.trim())}</h2><button type="button" data-no>✕</button></div><div class="m">Último valor: ${brl(base)} · ${esc(s.motivo)}</div>
+  dlg.innerHTML=`<div class="topo"><h2>${esc(s.x.desc.trim())}</h2><button type="button" data-no>✕</button></div><div class="m">Último valor: ${brl(base)} · ${esc(s.motivo)}${freqDe(s)[0]!=='me'?' · em '+mesesTxt([...new Set(linhasDe(s).map(l=>l.mes))].sort((a,b)=>a-b)):''}</div>
   <label>Acréscimo em % <small>(negativo para reduzir)</small></label><input id="gp" inputmode="decimal" value="${e.pct?String(e.pct).replace('.',','):''}" placeholder="0">
   <label>Valor novo <small>(o percentual vale sobre ele)</small></label><input id="gn" inputmode="numeric" value="${e.novo!==null?nf(e.novo):''}" placeholder="manter">
   ${podeRenovar?`<label>Depois da parcela ${c.n}/${c.n}, recomeça?</label><div class="pills seg">${[[0,'Não'],[1,'Sim']].map(([v,n])=>`<button type="button" data-grn="${v}" class="${!!v===renov>=0?'on':''}">${n}</button>`).join('')}</div>
   <div id="gqd" ${renov>=0?'':'hidden'}><label>A 1ª parcela do novo ciclo é em</label><div class="pills seg gm">${[[0,rotLogo],...MES.map((n,i)=>[i+1,n.slice(0,3)+'/'+String(gerDe+1).slice(2)])].map(([v,n])=>`<button type="button" data-gini="${v}" class="${renov===v?'on':''}">${n}</button>`).join('')}</div></div><div class="m" id="gres"></div>`:''}
-  ${pontual?`<label>Esse gasto é em <b>${doBase.map(m=>MES[m-1]).join(' e ')}</b>. Mantém ou muda?</label><div class="pills seg">${[[0,'Manter'],[1,'Mudar o mês']].map(([v,n])=>`<button type="button" data-gmu="${v}" class="${!!v===mudar?'on':''}">${n}</button>`).join('')}</div><div id="gnovo" ${mudar?'':'hidden'}>${grade}</div>`
+  ${pontual?`<label>${s.x.valor>0?'Essa entrada':'Esse gasto'} é em <b>${doBase.map(m=>MES[m-1]).join(' e ')}</b>. Mantém ou muda?</label><div class="pills seg">${[[0,'Manter em '+doBase.map(m=>MES[m-1]).join(' e ')],[1,'Mudar o mês']].map(([v,n])=>`<button type="button" data-gmu="${v}" class="${!!v===mudar?'on':''}">${n}</button>`).join('')}</div><div id="gnovo" ${mudar?'':'hidden'}>${grade}</div>`
   :`<label>O ajuste vale a partir de</label><div class="pills seg gm">${MES.map((n,i)=>`<button type="button" data-gd="${i+1}" class="${e.de===i+1?'on':''}">${n.slice(0,3)}</button>`).join('')}</div>
   ${parc?'':`<label>Meses em que entra</label>${grade}`}`}
   <div class="acoes"><button type="button" class="pri" id="gsalva">Aplicar e incluir</button></div>`;
