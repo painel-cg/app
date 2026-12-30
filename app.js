@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.101';
+const VERSAO='1.102';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1832,13 +1832,13 @@ function anexoTest(){
     const comConj=temConj(r);
     for(const semConj of comConj?[false,true]:[false]){
       const x=cenario(r,semConj);
-      const det=y=>{const l=c.bens.map(b=>[curto[b.id]||b.nome,y.final[b.id]||0]).filter(q=>q[1]>.5).map(([n,v])=>`${n} ${inteiro(v)}`);if(y.me)l.unshift('meação '+inteiro(y.me));return l.join(' · ')};
+      const det=(y,m)=>{const l=c.bens.map(b=>[curto[b.id]||b.nome,m[b.id]||0]).filter(q=>q[1]>.5).map(([n,v])=>`${n} ${inteiro(v)}`);if(y.me)l.unshift('meação '+inteiro(y.me));return l.join(' · ')};
       const faltam=[...(semConj?[esc(tcurto(conj.id))]:[]),...r.sem.map(gn)];
       html+=`<h3>${String.fromCharCode(97+i)}) ${faltam.length?`Faltando: ${faltam.join(', ')}`:'Todos vivos'}</h3>
-      <table class="ttab">${x.linhas.filter(y=>y.lei>.5).map(y=>`<tr><th>${esc(tcurto(y.id))}<small>${det(y)}</small></th><td>${inteiro(y.lei)}${Math.abs(y.lei-y.texto)>.5?`<small>sem o ajuste: ${inteiro(y.texto)}</small>`:''}</td></tr>`).join('')}</table>`;
+      <table class="ttab"><tr><th>Quem recebe</th><th>Meu documento</th><th>Pela lei</th></tr>${x.linhas.map(y=>{const meu=det(y,y.orig), lei=det(y,y.final);return `<tr><th>${esc(tcurto(y.id))}${meu===lei?`<small>${lei}</small>`:`<small>Meu: ${meu||'nada'}</small><small>Lei: ${lei||'nada'}</small>`}</th><td>${inteiro(y.texto)}</td><td>${inteiro(y.lei)}</td></tr>`}).join('')}</table>`;
     }
   });
-  return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. Informativo: não faz parte das disposições. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
+  return `<h2 class="anexo">Anexo: valores por situação</h2><p>Estimativa com os valores de ${new Date().toLocaleDateString('pt-BR')}. <b>Meu documento</b>: a divisão como está configurada. <b>Pela lei</b>: a mesma divisão depois de garantir o mínimo dos herdeiros necessários. Informativo: não faz parte das disposições. Antes de imposto e custos de inventário. Nas situações sem ${esc(tcurto(conj.id))}, não se desconta a meação que já teria passado aos herdeiros dela.</p>${html}`;
 }
 const folhaTest=()=>textoTest()+(testValores?anexoTest():'');
 function telaTestFim(){
