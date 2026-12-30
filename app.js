@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.86';
+const VERSAO='1.87';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -216,10 +216,11 @@ const menu=abrir=>document.body.classList.toggle('menu-aberto',abrir);
 const zero=()=>Object.fromEntries(S.cfg.contas.map(c=>[c.id,0]));
 const junta=(...l)=>{const o=zero();l.forEach(s=>{for(const[c,v]of Object.entries(s))o[c]=(o[c]||0)+v});return o};
 const efeitoMes=x=>x.pago?(x.aplicado||{}):efeito(x);
+const depoisSal=x=>!!x.posSal&&x.mes===12;
 function saldosDoMes(m,a=anoP){
   const T=(a-2027)*12+m, base=junta(S.saldos,...S.lanc.filter(x=>!x.pago&&idx(x)<T).map(x=>efeito(x)));
   const ate=f=>junta(base,...S.lanc.filter(x=>idx(x)===T&&!x.pago&&f(x)).map(x=>efeito(x)));
-  return {inicio:base,antes15:ate(x=>x.q===1&&!x.sal),apos15:ate(x=>x.q===1),antes30:ate(x=>x.q===1||(!x.sal&&!x.posSal)),posSal:ate(x=>!x.posSal),fim:ate(()=>true)};
+  return {inicio:base,antes15:ate(x=>x.q===1&&!x.sal),apos15:ate(x=>x.q===1),antes30:ate(x=>x.q===1||(!x.sal&&!depoisSal(x))),posSal:ate(x=>!depoisSal(x)),fim:ate(()=>true)};
 }
 // quais linhas a planilha mostra: não pagas, só pagas ou todas
 let modoPg='abertos'; try{const v=localStorage.getItem('ver-pagas');modoPg=v==='1'?'todos':['todos','pagos'].includes(v)?v:'abertos'}catch{}
@@ -309,7 +310,7 @@ async function equalizar(m,q){
 }
 const botaoEq=(o,m,q)=>m>=mesVigente()&&((o[DE]||0)<-.004||(o[PARA]||0)<-.004)?` <button type="button" class="eq" data-eq="${m}-${q}" title="Equalizar a transferência da quinzena" aria-label="Equalizar a transferência">⇄</button>`:'';
 // ordem escolhida por arrasto; vale enquanto a linha continua no mesmo grupo (mês, quinzena e meio)
-const grupoDe=x=>x.sal||x.posSal||transfFixa(x)?'':`${anoDe(x)}-${x.mes}-${x.q}-${x.meio}`;
+const grupoDe=x=>x.sal||(x.posSal&&x.mes===12)||transfFixa(x)?'':`${anoDe(x)}-${x.mes}-${x.q}-${x.meio}`;
 const ordemManual=x=>x.manG&&x.manG===grupoDe(x)?x.man:1e9;
 const ordemGrupo=g=>S.lanc.filter(y=>grupoDe(y)===g).sort((a,b)=>ordemManual(a)-ordemManual(b)||ordemReemb(a)-ordemReemb(b)||chaveData(a).localeCompare(chaveData(b))||(a.ord??1e15)-(b.ord??1e15));
 async function reordenar(g,visiveis){
@@ -465,7 +466,7 @@ function corpoMes(m,f){
     const pend=chave&&!soPg?daFatura(m,l[0].q,chave).length:0;
     const vs=new Set(chave?l.map(x=>vencDe(meio(x.meio))):[]);
     return `<tr class="grupo ${cls}"><th><div class="linha"><span class="nome">${esc(titulo)}</span>${ruins.length?`<span class="alerta" title="Deixa ${esc(ruins.map(c=>c.nome).join(', '))} negativo">⚠</span>`:''}${pend?`<button class="pagar" data-pg="${m}|${l[0].q}|${esc(chave)}">Pagar</button>`:''}</div></th><td class="dt venc" title="Vencimento">${vs.size===1?'vence '+dd([...vs][0],m):''}</td>${S.cfg.contas.map(c=>cel(t[c.id])).join('')}${cel(soma(t))}<td></td><td></td><td></td></tr>`};
-  const itens=q=>{const l=visiveis.filter(x=>x.q===q&&!x.sal&&!x.posSal&&!fixa(x)); let h='', fam=null, ult=null;
+  const itens=q=>{const l=visiveis.filter(x=>x.q===q&&!x.sal&&!depoisSal(x)&&!fixa(x)); let h='', fam=null, ult=null;
     for(const x of l){const k=meio(x.meio), nomeFam=k&&ehCartao(k)?familia(k):null;
       if(nomeFam!==fam){fam=nomeFam; const g=l.filter(y=>{const z=meio(y.meio);return z&&ehCartao(z)&&familia(z)===fam});
         if(fam&&new Set(g.map(y=>y.meio)).size>1){anda(g);h+=linhaGrupo(fam+' · total',g,'fam:'+fam,'fam');g.forEach(y=>{if(!y.pago)for(const[c,v]of Object.entries(efeito(y)))corre[c]-=v})}}
@@ -482,7 +483,7 @@ function corpoMes(m,f){
     :sd(m===1&&vig===0&&anoP===2027?lapis('Início do mês'):'Início do mês',s.inicio,'ini');
   const corpo=[topo,tr(1),itens(1),filtrando?'':`<tr class="faixa"><th>▼ Dia 15</th><td colspan="${nCol()-1}"><span>meio do mês</span></td></tr>`,sd('Antes do salário do dia 15'+botaoEq(s.antes15,m,1),s.antes15,'antes'),sal(1),sd('Após o salário do dia 15',s.apos15,'apos'),filtrando?'':`<tr class="faixa seg"><th>2ª quinzena</th><td colspan="${nCol()-1}"></td></tr>`,
     tr(2),itens(2),sd('Antes do salário do dia 30'+botaoEq(s.antes30,m,2),s.antes30,'antes'),sal(2),sd('Final do mês · após o salário do dia 30',m===12?s.posSal:s.fim,'final'),
-    m===12?anda(visiveis.filter(x=>x.posSal))||visiveis.filter(x=>x.posSal).map(linhaItem).join(''):'',m===12?sd('Saldo final do ano',s.fim,'final'):''].join('');
+    m===12?anda(visiveis.filter(depoisSal))||visiveis.filter(depoisSal).map(linhaItem).join(''):'',m===12?sd('Saldo final do ano',s.fim,'final'):''].join('');
   const ruim=negativas(junta(s.antes15)).concat(negativas(s.antes30),negativas(s.fim));
   return `<tbody id="m${m}"><tr class="mes"><th>${MES[m-1]} <em>${anoP}</em>${ruim.length?` <span class="alerta" title="Saldo negativo: ${esc([...new Set(ruim)].join(', '))}">⚠</span>`:''}</th><td class="dt">Data</td>${S.cfg.contas.map(c=>`<td>${esc(c.nome)}</td>`).join('')}<td>Total</td><td class="esq">Categoria</td><td class="esq">Meio</td><td></td></tr>${corpo}<tr class="respiro"><td colspan="${nCol()}"></td></tr></tbody>`;
 }
@@ -645,7 +646,7 @@ function analisar(de){
   for(const x of l){
     const p=gerNum(x.parcela);
     if(p){const k=['p',norm(x.desc).replace(new RegExp('\\s+0?'+p[1]+'$'),''),x.meio,p[2],x.mes-+p[1]].join('|');(cadeias.get(k)||cadeias.set(k,[]).get(k)).push({x,k:+p[1],n:+p[2]})}
-    else{const k=[x.tipo,norm(x.desc),x.meio,x.conta,x.para||'',x.sal?'s':'',x.sal||x.tipo==='transf'?x.q:''].join('|');(outros.get(k)||outros.set(k,[]).get(k)).push(x)}
+    else{const k=[x.tipo,norm(x.desc),x.meio,x.conta,x.para||'',x.sal?'s':'',x.sal||x.tipo==='transf'?x.q:'',...(depoisSal(x)?['fim']:[])].join('|');(outros.get(k)||outros.set(k,[]).get(k)).push(x)}
   }
   for(const[k,c]of cadeias){
     const maior=Math.max(...c.map(i=>i.k)), n=c[0].n, ult=c.filter(i=>i.k===maior);
@@ -672,7 +673,8 @@ function analisar(de){
       const vals=it.map(i=>Math.abs(i.valor)).filter(Boolean), varia=vals.length>2&&Math.max(...vals)>Math.min(...vals)*1.25?' · variou de '+nk(Math.min(...vals))+' a '+nk(Math.max(...vals)):'';
       const ano12=MES.map((_,i)=>i+1), proprio=m=>({mes:m,parcela:'',x:it.find(i=>i.mes===m)}), ultimo=m=>({mes:m,parcela:'',x});
       let grupo,motivo,linhas;
-      if(rec==='anual'){grupo='auto';motivo='anual';linhas=ms.map(proprio)}
+      if(depoisSal(x)){grupo=vals.length?'duvida':'auto';motivo='anual · reserva de fim de ano, depois do salário';linhas=ms.map(proprio)}
+      else if(rec==='anual'){grupo='auto';motivo='anual';linhas=ms.map(proprio)}
       else if(x.tipo==='transf'&&transfFixa(x)){grupo='auto';motivo='transferência fixa';linhas=ano12.map(ultimo)}
       else if(dez&&ms.length>=6&&vals.length>=4&&Math.abs(x.valor)&&(q=>Math.abs(x.valor)>q*1.4||Math.abs(x.valor)<q/1.4)([...vals].sort((a,b)=>a-b)[vals.length>>1])){
         const meio_=[...vals].sort((a,b)=>a-b)[vals.length>>1];grupo='duvida';motivo='o último mês fugiu do usual'+varia;linhas=ano12.map(ultimo);
@@ -718,7 +720,7 @@ function linhasRenov(s,r){
 const linhasDe=s=>{const e=escolha(s);if(s.tipo==='parc')return e.renov==null?s.linhas:linhasRenov(s,e.renov);if(!e.meses)return s.linhas;return e.meses.map(m=>s.linhas.find(l=>l.mes===m)||{mes:m,parcela:'',x:s.x})};
 function valorGer(s,l){
   const e=escolha(s), v=l.x.valor, sinal=Math.sign(v)||(l.x.sal||l.x.ent||l.x.tipo==='transf'?1:-1);
-  const base=e.base?r2(e.base*sinal):v;
+  const base=e.base&&!(l.x.sal&&l.mes===12)?r2(e.base*sinal):v;
   if(l.mes<e.de)return base;
   return r2((e.novo!==null?e.novo*sinal:base)*(1+(e.pct||0)/100))||0;
 }
@@ -728,7 +730,7 @@ function linhasNovas(series,de){
     if(!escolha(s).inc)continue;
     for(const l of linhasDe(s)){
       const{aplicado,fixo,man,manG,obs,gerado,...x}=l.x, v=valorGer(s,l), full=String(x.dia||'').match(/^(\d{2})\/\d{2}\/\d{4}$/);
-      const z={...x,id:`g${ano}-${++n}`,ano,mes:l.mes,parcela:l.parcela||(gerNum(x.parcela)?'':x.parcela||''),valor:v,pago:false,obs:'',gerado:ano,grupo:s.tipo==='parc'?x.grupo||s.id:(x.grupo||s.id).split('#')[0]+'#'+ano};
+      const z={...x,id:`g${ano}-${++n}`,ano,mes:l.mes,...(x.posSal&&l.mes!==12?{posSal:false}:{}),parcela:l.parcela||(gerNum(x.parcela)?'':x.parcela||''),valor:v,pago:false,obs:'',gerado:ano,grupo:s.tipo==='parc'?x.grupo||s.id:(x.grupo||s.id).split('#')[0]+'#'+ano};
       if(full)z.dia=x.sal?brData(iso(l.mes,Math.min(+full[1],ultimoDia(l.mes,ano)),ano)):String(+full[1]);
       if(v!==l.x.valor&&z.moeda==='USD'){z.moeda='BRL';z.valorUsd=null;z.cotacao=null}
       saida.push(z);
@@ -767,7 +769,7 @@ function telaGerar(){
   const faltam=duv.filter(s=>escolha(s).inc===null).length;
   const item=(s,controle)=>{const e=escolha(s), ls=linhasDe(s), l=ls.find(x=>x.mes>=e.de)||ls[0], v=valorGer(s,l), mudou=e.novo!==null||e.base||e.pct||e.meses;
     return `<div class="gi ${e.inc===false?'nao':''}">${controle}<span data-ged="${esc(s.id)}">${esc(s.tipo==='parc'&&s.linhas.length>1?s.x.desc.trim().replace(/\s+\d+$/,''):s.x.desc.trim())} ${seloFreq(s)}<small>${esc([s.x.sal?s.x.q+'ª quinzena':meio(s.x.meio)?.nome,s.motivo].filter(Boolean).join(' · '))}${freqDe(s)[0]!=='me'&&!(s.tipo==='parc'&&ls[0]?.parcela)?` <b class="qd">· em ${mesesTxt([...new Set(ls.map(y=>y.mes))].sort((a,b)=>a-b))}</b>`:''}${pagoTxt(s,de)}${s.tipo==='parc'&&ls[0]?.parcela&&(s.grupo!=='fora'||e.inc)?` <span class="cic">${resumoCiclo(ls,ano)}</span>`:''}${mudou?` <em>· ${e.pct?(e.pct>0?'+':'')+e.pct.toLocaleString('pt-BR')+'% ':''}${e.de>1&&(e.pct||e.novo!==null)?'a partir de '+MES[e.de-1].slice(0,3)+' ':''}${e.meses?(freqDe(s)[0]==='me'?mesesTxt(e.meses):'mês alterado'):e.novo!==null?'valor novo':e.base?'valor usual':''}</em>`:''}</small></span><button data-ged="${esc(s.id)}" class="gv ${v<0?'neg':'pos'}">${nf(v)} ✎</button></div>`};
-  const sn=s=>{const e=escolha(s);if(s.usual){const u=e.inc===true, q=e.base===s.usual;return `<div class="pills seg gsn gus">${[['u','Último '+nk(Math.abs(s.x.valor)),u&&!q],['m','Usual '+nk(s.usual),u&&q],['n','Não',e.inc===false]].map(([v,n,on])=>`<button data-gus="${esc(s.id)}" data-v_="${v}" class="${on?'on':''}">${n}</button>`).join('')}</div>`}return `<div class="pills seg gsn">${[[1,'Sim'],[0,'Não']].map(([v,n])=>`<button data-gsn="${esc(s.id)}" data-v_="${v}" class="${e.inc===!!v&&e.inc!==null?'on':''}">${n}</button>`).join('')}</div>`};
+  const sn=s=>{const e=escolha(s);if(s.usual){const u=e.inc===true, q=e.base===s.usual;return `<div class="pills seg gsn gus">${[['u','Último '+nk(Math.abs(s.x.valor)),u&&!q],['m','Usual '+nk(s.usual)+(s.x.sal&&s.x.mes===12?' · Dez '+nk(Math.abs(s.x.valor)):''),u&&q],['n','Não',e.inc===false]].map(([v,n,on])=>`<button data-gus="${esc(s.id)}" data-v_="${v}" class="${on?'on':''}">${n}</button>`).join('')}</div>`}return `<div class="pills seg gsn">${[[1,'Sim'],[0,'Não']].map(([v,n])=>`<button data-gsn="${esc(s.id)}" data-v_="${v}" class="${e.inc===!!v&&e.inc!==null?'on':''}">${n}</button>`).join('')}</div>`};
   const chk=s=>`<input type="checkbox" data-gck="${esc(s.id)}" ${escolha(s).inc?'checked':''} aria-label="Incluir">`;
   const porCat=(l,ctl)=>[...new Set(l.map(s=>s.x.cat))].map(c=>{const g=l.filter(s=>s.x.cat===c), k=ctl+c;
     return `<details data-gk="${esc(k)}" ${gerAberto[k]?'open':''}><summary><i style="background:${cor(c)}"></i>${esc(c)} <small>${g.filter(s=>escolha(s).inc).length} de ${g.length}</small></summary>${ctl==='a'&&g.some(s=>s.tipo==='rec')?`<button class="gpc" data-gpc="${esc(c)}">% em toda a categoria</button>`:''}${g.map(s=>item(s,chk(s))).join('')}</details>`}).join('');
