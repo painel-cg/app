@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.110';
+const VERSAO='1.111';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -82,7 +82,7 @@ const CORES={'Condomínio':'#8e44ad','Moradia':'#2f6fd6','Carro e transporte':'#
 const cor=c=>S.cfg.categorias.find(k=>k.nome===c)?.cor||CORES[c]||'#a0a0a0';
 const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Prestação de contas'};
 // um grupo por ano com lançamentos; anos encerrados ficam recolhidos
-const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
+const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
 const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
@@ -99,7 +99,7 @@ function htmlMenu(){
   return atuais.map(grupo).join('')+(velhos.length?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${velhos.map(grupo).join('')}</details>`:'')
     +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
-const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',apos:'Aposentadoria',config:'Ajustes'})[v];
+const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
 let posicionou=false;
 function mesesTopo(){
@@ -204,7 +204,7 @@ function render(){
   $('#menu').insertAdjacentHTML('beforeend',`<div class="sec">Tema</div><div class="temas">${TEMAS.map(([k,n,c])=>`<button data-tema-op="${k}" class="${tema===k?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   if(tela)tela(); else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
@@ -1883,6 +1883,62 @@ function telaTestFim(){
   main.querySelectorAll('[data-td]').forEach(e=>e.oninput=()=>{testDoc[e.dataset.td]=e.value;$('#folha').innerHTML=folhaTest()});
   $('#tcop').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText($('#folha').innerText);avisar('Texto copiado.')}catch{avisar('Não consegui copiar.')}};
   $('#timp').onclick=async e=>{e.stopPropagation();const n=$('#folha').querySelectorAll('mark').length;if(n&&!await confirmar(`Faltam ${n} campos (em amarelo). Imprimir assim mesmo, só como rascunho? Para assinar, preencha todos.`))return;setTimeout(()=>print(),300)};
+}
+// ---------- despesas mínimas ----------
+// o que é preciso para viver: sugestão pela categoria; a escolha e os valores ajustados ficam na configuração
+let minAno=null, minAvulsos=false;
+const cfgMin=()=>({itens:{},extras:[],...S.cfg.minimas});
+function essencial(cat,sub){
+  if(/manuten|presentes$|^presentes/i.test(sub)&&!/mercado/i.test(sub))return false;
+  if(/^(moradia|condom[ií]nio|mercado|impostos)$/i.test(cat))return true;
+  return /mercado|farm[aá]cia|consultas|plano de sa|combust|impostos e doc|seguro|transporte p[uú]blico/i.test(sub);
+}
+function despesasAno(ano){
+  const m=new Map(), cfg=cfgMin();
+  for(const x of S.lanc){
+    if(x.tipo!=='mov'||x.sal||anoDe(x)!==ano||/^(poupan|reembolso|desconto|sal[aá]rio)/i.test(x.cat||''))continue;
+    const v=-valorDe(x); if(!(v>0))continue;
+    const nome=String(x.desc||'').replace(/\s*\(?\d+\s*(\/\s*\d+)?\)?\s*$/,'').trim()||x.desc, k=semAcento(nome);
+    let d=m.get(k); if(!d)m.set(k,d={k,nome,cat:x.cat||'Outros',sub:x.sub||'',total:0,meses:new Set()});
+    d.total+=v; d.meses.add(x.mes);
+  }
+  return [...m.values()].map(d=>{const a=cfg.itens[d.k]||{}, auto=r2(d.total/12);return{...d,auto,valor:a.v??auto,on:a.on??essencial(d.cat,d.sub)}});
+}
+const anoMin=()=>anosDados().has(minAno)?minAno:anoPadrao();
+function minimas(){
+  const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>({nome:e.n,cat:'Incluídas por você',valor:e.v,on:true,extra:i}));
+  return{l,extras,dentro:[...l.filter(d=>d.on),...extras],todas:l.reduce((a,d)=>a+d.auto,0)};
+}
+const porCat=l=>Object.entries(l.reduce((o,d)=>((o[d.cat]??=[]).push(d),o),{})).map(([c,it])=>[c,it.sort((a,b)=>b.valor-a.valor),it.reduce((a,d)=>a+(d.on?d.valor:0),0)]).sort((a,b)=>b[2]-a[2]);
+const pillsMin=()=>anosDados().size>1?`<div class="pills seg rolar">${[...anosDados()].sort().map(a=>`<button type="button" data-minano="${a}" class="${a===anoMin()?'on':''}">${a}</button>`).join('')}</div>`:'';
+function ligaMin(redesenha){
+  main.querySelectorAll('[data-minano]').forEach(b=>b.onclick=e=>{e.stopPropagation();minAno=+b.dataset.minano;redesenha()});
+  ligaIrTest();
+}
+function gravarMin(c){S.cfg.minimas=c;gravar([['set','meta/config',S.cfg]])}
+function telaMinCfg(){
+  const {l,extras,dentro}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), y=scrollY;
+  const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small>${d.meses.size===1?'uma vez no ano':d.meses.size+' meses no ano'}${d.valor!==d.auto?` · planilha: ${nf(d.auto)}`:''}</small></span><input data-minv="${esc(d.k)}" inputmode="decimal" value="${nf(d.valor)}" aria-label="Valor por mês de ${esc(d.nome)}"></div>`;
+  const avulso=d=>!d.on&&d.meses.size<3&&cfgMin().itens[d.k]===undefined;
+  const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span>${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha.</div></div>
+  ${bloco(l.filter(d=>!avulso(d)))}
+  <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span><b>${nf(e.valor)}</b></div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor por mês</label><input id="mval" inputmode="decimal" placeholder="0,00"><button type="button" id="mad">+ Incluir</button></div>
+  <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
+  scrollTo(0,y); ligaMin(telaMinCfg);
+  $('#mavu').ontoggle=e=>{minAvulsos=e.target.open};
+  const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
+  main.querySelectorAll('[data-mink]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mink,on=b.getAttribute('aria-pressed')!=='true';muda(k,i=>i.on=on)});
+  main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);muda(e.dataset.minv,i=>{if(v===null)delete i.v;else i.v=Math.abs(v)})}});
+  main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c);telaMinCfg()});
+  $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value);if(!n||!v)return avisar('Informe o nome e o valor.');const c=cfgMin();c.extras=[...c.extras,{n,v:Math.abs(v)}];gravarMin(c);telaMinCfg()};
+}
+function telaMinFim(){
+  const {dentro,todas}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0);
+  main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="kpis">${kpi('Por mês',inteiro(total))}${kpi('Por ano',inteiro(total*12))}${kpi('Reserva de 6 meses',inteiro(total*6))}${kpi('Reserva de 12 meses',inteiro(total*12))}</div>
+  <div class="card"><b>Despesas mínimas · ${anoMin()}</b><table class="ttab"><tr><th></th><th>Mês</th><th>Ano</th></tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th><td>${inteiro(t)}</td><td>${inteiro(t*12)}</td></tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}</small></th><td>${inteiro(d.valor)}</td><td>${inteiro(d.valor*12)}</td></tr>`).join('')}`).join('')}<tr class="tt"><th>Total</th><td>${inteiro(total)}</td><td>${inteiro(total*12)}</td></tr></table>
+  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança, é ${inteiro(todas)} por mês.</div></div>`;
+  ligaMin(telaMinFim);
 }
 // ---------- prestação de contas ----------
 // os nomes ficam na configuração (no banco de dados), não no código
