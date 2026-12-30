@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.114';
+const VERSAO='1.115';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1928,7 +1928,8 @@ function despesasAno(ano){
   }
   // fora da lista: nomes marcados no arquivo de despesas e abastecimento avulso
   const fora=cfg.ocultar||[];
-  return [...m.values()].filter(d=>!fora.some(t=>d.k.includes(t))&&!(/combust/i.test(d.sub)&&d.meses.size<3)).map(d=>{const a=cfg.itens[d.k]||{}, auto=r2(d.total/12);return{...d,auto,valor:a.v??auto,on:a.on??essencial(d.cat,d.sub)}});
+  return [...m.values()].filter(d=>!fora.some(t=>d.k.includes(t))&&!(/combust/i.test(d.sub)&&d.meses.size<3)).map(d=>{const a=cfg.itens[d.k]||{}, autoVz=d.meses.size, autoVal=r2(d.total/autoVz), vz=a.vz??autoVz, val=a.val??(a.v!=null?r2(a.v*12/vz):autoVal);
+    return{...d,auto:r2(d.total/12),autoVz,autoVal,vz,val,valor:r2(val*vz/12),on:a.on??essencial(d.cat,d.sub)}});
 }
 async function aplicarMinimas(d){
   const c=cfgMin(), nomes=new Set(d.extras.map(e=>e.n));
@@ -1937,7 +1938,7 @@ async function aplicarMinimas(d){
 }
 const anoMin=()=>anosDados().has(minAno)?minAno:anoPadrao();
 function minimas(){
-  const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>({nome:e.n,cat:'Incluídas por você',valor:e.v,on:true,extra:i}));
+  const l=despesasAno(anoMin()), extras=cfgMin().extras.map((e,i)=>{const val=e.val??e.v, vz=e.vz??12;return{nome:e.n,cat:'Incluídas por você',val,vz,valor:r2(val*vz/12),on:true,extra:i}});
   return{l,extras,dentro:[...l.filter(d=>d.on),...extras],todas:l.reduce((a,d)=>a+d.auto,0)};
 }
 const porCat=l=>Object.entries(l.reduce((o,d)=>((o[d.cat]??=[]).push(d),o),{})).map(([c,it])=>[c,it.sort((a,b)=>b.valor-a.valor),it.reduce((a,d)=>a+(d.on?d.valor:0),0)]).sort((a,b)=>b[2]-a[2]);
@@ -1949,14 +1950,15 @@ function ligaMin(redesenha){
 function gravarMin(c){S.cfg.minimas=c;gravar([['set','meta/config',S.cfg]])}
 function telaMinCfg(){
   const {l,extras,dentro}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), y=scrollY;
-  const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small>${d.meses.size===1?'uma vez no ano':d.meses.size+' meses no ano'}${d.valor!==d.auto?` · planilha: ${nf(d.auto)}`:''}</small></span><input data-minv="${esc(d.k)}" inputmode="decimal" value="${nf(d.valor)}" aria-label="Valor por mês de ${esc(d.nome)}"></div>`;
+  const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" inputmode="decimal" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b>${nf(d.valor)}<small>por mês</small></b></div>`;
+  const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}${d.val!==d.autoVal||d.vz!==d.autoVz?`<small>na planilha: ${d.autoVz} × ${nf(d.autoVal)}</small>`:''}</span>${campos(d,esc(d.k))}</div>`;
   const avulso=d=>!d.on&&d.meses.size<3&&cfgMin().itens[d.k]===undefined;
   const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span>${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
-  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha. </div></div>
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. Em cada linha, informe o valor de cada cobrança e quantas vezes ela vem no ano; a média por mês sai daí. Os números vêm de ${anoMin()}; apague um campo para voltar ao da planilha. </div></div>
   ${cfgMin().importado?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
   <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
-  <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span><b>${nf(e.valor)}</b></div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor por mês</label><input id="mval" inputmode="decimal" placeholder="0,00"><button type="button" id="mad">+ Incluir</button></div>
+  <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span>${campos(e,'#'+e.extra)}</div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor de cada cobrança</label><input id="mval" inputmode="decimal" placeholder="0,00"><label>Vezes no ano</label><input id="mvz" inputmode="numeric" value="12"><button type="button" id="mad">+ Incluir</button></div>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
   const arq=$('#marq'); if(arq)arq.onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.tipo!=='minimas')throw 0;await aplicarMinimas(d)}catch{avisar('Arquivo não reconhecido.')}};
@@ -1964,15 +1966,19 @@ function telaMinCfg(){
   const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
   main.querySelectorAll('[data-minp]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value.replace('%',''));if(v===null)return telaMinCfg();const c=cfgMin();c.pct=c.pct.map((p,i)=>i===+e.dataset.minp?Math.abs(v):p);gravarMin(c);telaMinCfg()}});
   main.querySelectorAll('[data-mink]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mink,on=b.getAttribute('aria-pressed')!=='true';muda(k,i=>i.on=on)});
-  main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);muda(e.dataset.minv,i=>{if(v===null)delete i.v;else i.v=Math.abs(v)})}});
+  // muda o valor ou as vezes, de uma linha da planilha ou de uma incluída (#número)
+  const poe=(k,campo,v)=>{if(k[0]==='#'){const c=cfgMin(), i=+k.slice(1);if(v===null)return telaMinCfg();c.extras=c.extras.map((e,j)=>j===i?{n:e.n,val:e.val??e.v,vz:e.vz??12,[campo]:v}:e);gravarMin(c);return telaMinCfg()}
+    const atual=l.find(d=>d.k===k); muda(k,i=>{if(i.v!=null){i.val??=atual.val;delete i.v} if(v===null)delete i[campo];else i[campo]=v})};
+  main.querySelectorAll('[data-minv]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value);poe(e.dataset.minv,'val',v===null?null:Math.abs(v))}});
+  main.querySelectorAll('[data-minn]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=parseInt(e.value,10);poe(e.dataset.minn,'vz',v>0?Math.min(v,366):null)}});
   main.querySelectorAll('[data-minx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cfgMin();c.extras=c.extras.filter((_,i)=>i!==+b.dataset.minx);gravarMin(c);telaMinCfg()});
-  $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value);if(!n||!v)return avisar('Informe o nome e o valor.');const c=cfgMin();c.extras=[...c.extras,{n,v:Math.abs(v)}];gravarMin(c);telaMinCfg()};
+  $('#mad').onclick=e=>{e.stopPropagation();const n=$('#mnome').value.trim(),v=lerValor($('#mval').value),vz=parseInt($('#mvz').value,10);if(!n||!v||!(vz>0))return avisar('Informe o nome, o valor e as vezes.');const c=cfgMin();c.extras=[...c.extras,{n,val:Math.abs(v),vz}];gravarMin(c);telaMinCfg()};
 }
 function telaMinFim(){
   const {dentro,todas}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), f=[1,...cfgMin().pct.map(p=>1+p/100)];
   const cels=v=>f.map(x=>`<td>${inteiro(v*x)}</td>`).join('');
   main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="card"><b>Despesas mínimas · ${anoMin()}</b><div class="m">Valores por mês. As colunas com percentual são a folga de segurança.</div>
-  <table class="ttab mtab"><tr><th></th><th>Hoje</th>${cfgMin().pct.map(p=>`<th>+${String(p).replace('.',',')}%</th>`).join('')}</tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th>${cels(t)}</tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}</small></th>${cels(d.valor)}</tr>`).join('')}`).join('')}
+  <table class="ttab mtab"><tr><th></th><th>Hoje</th>${cfgMin().pct.map(p=>`<th>+${String(p).replace('.',',')}%</th>`).join('')}</tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th>${cels(t)}</tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}<br>${d.vz} × ${nf(d.val)}</small></th>${cels(d.valor)}</tr>`).join('')}`).join('')}
   <tr class="tt tot"><th>Total por mês</th>${cels(total)}</tr><tr class="tt"><th>Por ano</th>${cels(total*12)}</tr><tr><th>Reserva de 6 meses</th>${cels(total*6)}</tr></table>
   <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança e sem as linhas retiradas, é ${inteiro(todas)} por mês.</div></div>`;
   ligaMin(telaMinFim);
