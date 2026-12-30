@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.106';
+const VERSAO='1.107';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -220,7 +220,7 @@ const TEMAS=[['auto','Automático','linear-gradient(135deg,#eef0f4 50%,#14213d 5
 let tema='auto'; try{tema=localStorage.getItem('tema')||'auto'}catch{}
 const aplicaTema=()=>{document.documentElement.dataset.tema=TEMAS.some(t=>t[0]===tema)?tema:'auto'};
 aplicaTema();
-const menu=abrir=>document.body.classList.toggle('menu-aberto',abrir);
+const menu=abrir=>{$('#menu').classList.toggle('aberto',abrir);$('#veu').classList.toggle('aberto',abrir)};
 // saldos de um mês: início, atual (início + já pagos), dia 15 e fim
 const zero=()=>Object.fromEntries(S.cfg.contas.map(c=>[c.id,0]));
 const junta=(...l)=>{const o=zero();l.forEach(s=>{for(const[c,v]of Object.entries(s))o[c]=(o[c]||0)+v});return o};
