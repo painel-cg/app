@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.92';
+const VERSAO='1.93';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1666,7 +1666,7 @@ function calcTest(){
     let quem=[];
     if(b.fonte==='inv'){const r=tregra(); if(r)for(const[g,p]of Object.entries(r.pct))for(const id of gvivos(g))quem.push([id,her*p/100/gvivos(g).length])}
     else{const g=b.ordem.find(g=>gvivos(g).length); if(g)for(const id of gvivos(g))quem.push([id,her/gvivos(g).length])}
-    if(!quem.length){const f=c.pessoas.filter(p=>p.papel==='filho'&&tvivo(p.id));quem=f.length?f.map(p=>[p.id,her/f.length]):[['parentes',her]]}
+    if(!quem.length){const vivos_=k=>c.pessoas.filter(p=>p.papel===k&&tvivo(p.id)), f=vivos_('filho').length?vivos_('filho'):vivos_('ascendente');quem=f.length?f.map(p=>[p.id,her/f.length]):[['parentes',her]]}
     quem.forEach(([id,v])=>add(id,v)); bens.push({b,V,part,me,her,quem});
   }
   // legítima: o mínimo que a lei reserva aos herdeiros necessários
@@ -1688,7 +1688,7 @@ function resultadoTest(){
   <div class="card ${r.falta>.5?'tavisa':'tok'}"><b>${r.falta>.5?'⚠ O texto invade a legítima em '+real(r.falta):'✓ Este cenário respeita a legítima'}</b><div class="m">Herança: ${real(r.H)} · reservado por lei: ${real(r.legitima)} · livre para você dispor: ${real(r.H-r.legitima)}</div></div>
   <div class="card"><b>Quanto cada um recebe</b><table class="ttab"><tr><th></th><th>Como você quer</th><th>Como a lei aplica</th></tr>
   ${r.linhas.map(x=>`<tr><th>${esc(tcurto(x.id))}${x.me?`<small>inclui meação ${real(x.me)}</small>`:''}</th><td>${real(x.texto)}</td><td class="${Math.abs(x.lei-x.texto)>.5?'muda':''}">${real(x.lei)}</td></tr>`).join('')}
-  <tr class="tt"><th>Total</th><td>${real(r.total)}</td><td>${real(r.total)}</td></tr></table></div>`;
+  <tr class="tt"><th>Total</th><td>${real(r.total)}</td><td>${real(r.total)}</td></tr></table>${r.meacao?`<div class="m">A meação é só de ${esc(tcurto(c.pessoas.find(p=>p.papel==='conjuge').id))}, não dos dependentes. Ela alcança os rendimentos e o que foi poupado do salário no casamento.</div>`:''}</div>`;
 }
 function telaTestCfg(){
   if(!S.test?.pessoas)return semTest();
@@ -1726,11 +1726,12 @@ function textoTest(){
   return `<h2>TESTAMENTO PARTICULAR</h2>
   <p>Eu, ${esc(c.testador)}, ${lac(d.nac,'nacionalidade')}, ${lac(d.prof,'profissão')}, portador do RG nº ${lac(d.rg,'RG')}, inscrito no CPF sob o nº ${lac(d.cpf,'CPF')}, residente e domiciliado em ${lac(d.end,'endereço completo')}, casado com ${nm(conj.id)} sob o regime ${regime} desde ${dt(c.casamento)}, em pleno gozo das minhas faculdades mentais e livre de qualquer coação, faço este testamento particular, na forma do art. 1.876 do Código Civil.</p>
   ${cl('1. Revogação','Revogo todos os testamentos e documentos de partilha que fiz anteriormente.')}
-  ${cl('2. Família',`Declaro que sou casado com ${nm(conj.id)}${filhos.length?`, que tenho como descendente ${e_(filhos.map(p=>nm(p.id)))}`:''}${pais.length?` e que são meus pais ${e_(pais.map(p=>nm(p.id)))}`:''}.`)}
-  ${cl('3. Meação e legítima',`A meação de ${nm(conj.id)} sobre os bens comuns, inclusive sobre os rendimentos e aplicações formados durante o casamento, pertence a ela por direito próprio e não integra esta disposição.`,`Este testamento não pretende reduzir a legítima dos herdeiros necessários (arts. 1.845 e 1.846). O que aqui for atribuído a herdeiro necessário serve primeiro para compor a sua legítima, e o excedente sai da parte disponível. Se as disposições ultrapassarem a parte disponível, serão reduzidas proporcionalmente (arts. 1.967 e 1.968).`)}
+  ${cl('2. Família',`Declaro que sou casado com ${nm(conj.id)}${filhos.length?`, que tenho como descendente ${e_(filhos.map(p=>nm(p.id)))}`:''}${filhos.length?'':', que não tenho filhos nem dependentes'}${pais.length?` e que são meus pais ${e_(pais.map(p=>nm(p.id)))}`:''}.`)}
+  ${cl('3. Meação e legítima',`A meação sobre os bens comuns pertence exclusivamente a ${nm(conj.id)}, por direito próprio, e não aos seus descendentes. Ela não integra esta disposição e abrange os bens adquiridos durante o casamento, os rendimentos dos investimentos e o que foi poupado do salário no período.`,`Este testamento não pretende reduzir a legítima dos herdeiros necessários (arts. 1.845 e 1.846). O que aqui for atribuído a herdeiro necessário serve primeiro para compor a sua legítima, e o excedente sai da parte disponível. Se as disposições ultrapassarem a parte disponível, serão reduzidas proporcionalmente (arts. 1.967 e 1.968).`)}
   ${cl('4. Beneficiários',...c.grupos.map(g=>`<b>${esc(g.nome)}</b>: ${g.camadas.map((k,i)=>(i?'na falta, ':'')+e_(k.m.map(nm))).join('; ')}. Os que estiverem na mesma posição dividem em partes iguais, e a parte de quem falecer antes de mim, renunciar ou não puder receber passa aos demais da mesma posição.`),'Um grupo só recebe se ao menos um de seus integrantes estiver vivo na data do meu falecimento.')}
   ${cl('5. Imóveis, veículo e outros bens',...outros.map(b=>`${b.texto.replace('{matricula}',()=>lac(d.matricula,'matrícula e cartório do apartamento')).replace('{placa}',()=>lac(d.placa,'placa'))}: deixo ${ordem(b.ordem)}.`),conj?'O direito real de habitação do cônjuge sobre o imóvel de residência da família fica preservado (art. 1.831).':'')}
   ${cl('6. Investimentos',`Consideram-se investimentos todos os saldos em contas, aplicações, ações, fundos, moedas e demais ativos financeiros, no Brasil ou no exterior, existentes na data do meu falecimento, incluindo os mantidos em ${e_(c.instituicoes.map(esc))} e em quaisquer outras instituições. Respeitadas a meação e a legítima, a parte que me couber será assim dividida:`,
+    ...(c.regime==='parcial'?[`Para esta partilha, o saldo existente em ${dt(c.corte)}, véspera do casamento, corrigido pelo IPCA até o meu falecimento, é bem particular meu (se o saldo existente for menor, considera-se o existente). O que exceder esse valor é bem comum: metade cabe a ${nm(conj.id)} como meação, e a outra metade, que é minha, segue as mesmas proporções abaixo.`]:[]),
     ...c.regras.map((r,i)=>`${String.fromCharCode(97+i)}) havendo sobrevivente ${e_(r.com.map(DE))}${r.sem.length?`, e nenhum ${e_(r.sem.map(DE))}`:''}: ${e_(Object.entries(r.pct).map(([g,p])=>`${p}% ${AO(g)}`))};`))}
   ${cl('7. Demais bens e falta de beneficiários','Os bens não mencionados serão partilhados segundo a ordem de vocação hereditária da lei.','Faltando todos os beneficiários indicados, a herança segue a ordem de vocação hereditária (art. 1.829).')}
   ${cl('8. Menores',`Os bens deixados a beneficiário menor de 18 anos serão administrados até a maioridade por ${lac(d.curador,'nome do curador especial')}, que nomeio curador especial (art. 1.733, § 2º).`)}
