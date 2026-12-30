@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.89';
+const VERSAO='1.90';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -420,11 +420,14 @@ function subcategorias13(){
 }
 // poupanças especiais de dezembro, depois do último salário do ano (criadas zeradas uma única vez)
 function garantirEspeciais(){
-  if(S.servidor===false||S.cfg.poupEsp||!S.lanc.some(x=>anoDe(x)===2027))return;
-  const subs=S.cfg.categorias.find(c=>c.nome==='Poupança')?.subs||[];
-  const ops=[['Poup Especial',/vida/i,'pesp'],['Poup Viagem Especial',/viag/i,'pvesp']].map(([desc,re,pref],n)=>{const id=pref+'-2027';
-    return['set','lanc/'+id,{id,ano:2027,mes:12,q:2,dia:'30/12/2027',desc,cat:'Poupança',sub:subs.find(k=>re.test(k.nome))?.nome||'',valor:0,conta:DE,para:'',meio:'conta',parcela:'',obs:'',ord:Date.now()+n,tipo:'mov',pago:false,posSal:true}]});
-  S.cfg.poupEsp=true;ops.push(['set','meta/config',S.cfg]);gravar(ops);
+  if(S.servidor===false)return;
+  const feitos=S.cfg.poupEspAnos||(S.cfg.poupEsp?[2027]:[]), novos=[...anosDados()].filter(y=>y>=2027&&!feitos.includes(y)); if(!novos.length)return;
+  const subs=S.cfg.categorias.find(c=>c.nome==='Poupança')?.subs||[], ops=[];
+  for(const y of novos)[['Poup Especial',/vida/i,'pesp'],['Poup Viagem Especial',/viag/i,'pvesp']].forEach(([desc,re,pref],n)=>{
+    if(S.lanc.some(x=>anoDe(x)===y&&x.mes===12&&norm(x.desc)===norm(desc)))return;
+    const id=pref+'-'+y;
+    ops.push(['set','lanc/'+id,{id,ano:y,mes:12,q:2,dia:'30/12/'+y,desc,cat:'Poupança',sub:subs.find(k=>re.test(k.nome))?.nome||'',valor:0,conta:DE,para:'',meio:'conta',parcela:'',obs:'',ord:Date.now()+n,tipo:'mov',pago:false,posSal:true}])});
+  S.cfg.poupEsp=true;S.cfg.poupEspAnos=[...feitos,...novos];ops.push(['set','meta/config',S.cfg]);gravar(ops);
 }
 // o salário do fim de dezembro trazia o rótulo "13 salario" da planilha; o 13º agora tem linhas próprias
 function limparRotulo13(){
@@ -805,7 +808,7 @@ function telaGerar(){
     const semValor=duv.filter(s=>s.usual&&escolha(s).inc===null);
     if(semValor.length)return avisar('Antes, escolha o valor de: '+semValor.map(s=>s.x.desc.trim()).join(', ')+'.');
     if(!await confirmar(`Criar ${ano} com ${novas.length} lançamentos?${faltam?` ${faltam} dúvida(s) sem resposta ficam de fora.`:''} Você pode excluir e gerar de novo depois.`))return;
-    const cfg=S.cfg; cfg.gerar={...cfg.gerar}; for(const s of series){const x=escolha(s);if(x.inc!==null)cfg.gerar[s.id]={inc:x.inc,pct:x.pct||0,de:x.de||1}; if(s.usual)delete cfg.gerar[s.id]}
+    const cfg=S.cfg; cfg.gerar={...cfg.gerar}; if(cfg.poupEspAnos)cfg.poupEspAnos=cfg.poupEspAnos.filter(a=>a!==ano); for(const s of series){const x=escolha(s);if(x.inc!==null)cfg.gerar[s.id]={inc:x.inc,pct:x.pct||0,de:x.de||1}; if(s.usual)delete cfg.gerar[s.id]}
     clearTimeout(gerTempo); if(cfg.rascunho){cfg.rascunho={...cfg.rascunho};delete cfg.rascunho[de]}
     cfg.reembAnos=[...new Set([...(cfg.reembAnos||[]),ano])]; cfg.transfAnos=[...new Set([...(cfg.transfAnos||[]),ano])]; anoInicial=true;
     await gravar([...novas.map(z=>['set','lanc/'+z.id,z]),['set','meta/config',cfg]]); gerEd={}; render(); avisar(`${ano} criado. Abra pelo menu, em Controle Gastos ${ano}.`);
