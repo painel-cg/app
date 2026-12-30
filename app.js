@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.132';
+const VERSAO='1.133';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2384,28 +2384,29 @@ function baldesAp(c,B,r){
     <div class="m">Isto é uma conta de prazos, não recomendação de investimento. A escolha dos produtos é sua.</div></div>`:''}`;
 }
 function premissasAp(c,B,r){
-  const n=v=>v==null?'':nf(v), d=v=>String(v).replace('.',',');
+  const n=v=>v==null?'':nf(v), d=v=>(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const din=(k,rot,v,extra='')=>`<label>${rot}</label><input data-api="${k}" data-din inputmode="numeric" value="${v}" ${extra}>`;
   const campo=(k,rot,v,extra='')=>`<label>${rot}</label><input data-api="${k}" inputmode="decimal" value="${v}" ${extra}>`;
   const mes=(k,rot,v)=>`<label>${rot}</label><input data-api="${k}" type="month" min="2027-01" max="${AP_FIM}" value="${v}">`;
   const sn=(k,rot,v)=>`<label>${rot}</label>${segAp(k,[[1,'Sim'],[0,'Não']],v?1:0)}`;
   const g27=B.media, res=r.resc, ln=ativos().filter(x=>x.inst!=='FGTS'&&saldoEm(x,B.k)>.5).sort((a,b)=>saldoEm(b,B.k)-saldoEm(a,B.k));
   return`<div class="card"><b>Trabalho</b>${mes('saida','Último mês trabalhando',c.saida)}<label>Como saio</label>${segAp('tipo',AP_TIPOS,c.tipo)}
-    ${campo('guarda','Quanto guardo por mês enquanto trabalho',n(c.guarda),`placeholder="da planilha (média ${inteiro(g27)})"`)}${campo('renda','Disso, vai para o Renda+ por mês',n(c.renda||null),'placeholder="0,00"')}
+    ${din('guarda','Quanto guardo por mês enquanto trabalho',n(c.guarda),`placeholder="da planilha (média ${inteiro(g27)})"`)}${din('renda','Disso, vai para o Renda+ por mês',n(c.renda||null),'placeholder="0,00"')}
     <div class="apres">${linhaAp('Aviso prévio',inteiro(res.aviso))}${linhaAp('13º proporcional líquido',inteiro(res.liq13))}${linhaAp('Multa do FGTS',inteiro(res.multa))}${linhaAp('Rescisão em dinheiro',inteiro(res.total),'sem férias, consideradas em dia','tot')}</div>
     ${c.tipo==='sem'?sn('seguro','Contar com seguro-desemprego',c.seguro)+'<div class="m">A lei exige não ter renda própria suficiente para se manter. Com as suas aplicações, ele pode ser negado.</div>':''}</div>
   <div class="card"><b>Gastos depois de sair</b><div class="m">Essencial vem de Despesas Mínimas: ${[2027,2028,2029].map(y=>`${y} ${inteiro(B.custo[y])}`).join(' · ')} por mês.</div>
-    <label>Folga sobre o essencial</label>${segAp('folga',[0,10,15,25].map(v=>[v,v+'%']),c.folga)}${campo('mercado','Mercado e lazer por mês (fora das Despesas Mínimas)',n(c.mercado),`placeholder="da planilha: ${inteiro(B.dia)}"`)}
-    ${campo('extra','Gasto extra por mês (viagens, outros), em valores de hoje',n(c.extra||null),'placeholder="0,00"')}
-    <label>Quanto quero que sobre em dez/29</label>${segAp('metaModo',AP_METAS,c.metaModo)}${c.metaModo==='valor'?campo('meta','Valor',n(c.meta)):`<div class="m">Meta: ${inteiro(apAlvo(c,r))}.</div>`}</div>
-  <div class="card"><b>Entradas</b>${sn('carroOn','Vender o carro',c.carroOn)}${c.carroOn?campo('carroV','Valor do carro',n(r.carroV))+mes('carroM','Mês da venda',r.carroM):'<div class="m">Sem vender, inclua os custos do carro em Despesas Mínimas.</div>'}
-    ${campo('fiiDy','Rendimento médio dos FIIs (% ao mês, sobre o saldo total)',d(c.fiiDy))}<div class="m">Sobre os ${inteiro(r.inicio.fii+r.inicio.liq)} de hoje, dá ${inteiro((r.inicio.fii+r.inicio.liq)*c.fiiDy/100)} por mês.</div>${campo('cupom','Cupom do Tesouro com juros semestrais (% do saldo, em jan e jul)',d(c.cupom))}${campo('irPrev','IR no resgate do VGBL (% sobre o rendimento)',d(c.irPrev))}${campo('prevAporte','Quanto do saldo de hoje do VGBL é aporte (opcional)',n(c.prevAporte),'placeholder="em branco: IR sobre tudo"')}${r.prevIR?`<div class="m">Resgate de ${inteiro(r.prevIR.bruto)}, IR de ${inteiro(r.prevIR.ir)}, entram ${inteiro(r.prevIR.bruto-r.prevIR.ir)}.</div>`:''}<label>Modalidade do FGTS</label>${segAp('fgtsMod',[['aniv','Saque-aniversário'],['resc','Saque-rescisão']],c.fgtsMod)}${c.fgtsMod==='aniv'?campo('mesFgts','Mês do saque-aniversário (1 a 12)',c.mesFgts)+'<div class="m">Na demissão sai só a multa. A volta ao saque-rescisão leva 25 meses para valer. Confira a sua modalidade no app FGTS.</div>':''}</div>
+    <label>Folga sobre o essencial</label>${segAp('folga',[0,10,15,25].map(v=>[v,v+'%']),c.folga)}${din('mercado','Mercado e lazer por mês (fora das Despesas Mínimas)',n(c.mercado),`placeholder="da planilha: ${inteiro(B.dia)}"`)}
+    ${din('extra','Gasto extra por mês (viagens, outros), em valores de hoje',n(c.extra||null),'placeholder="0,00"')}
+    <label>Quanto quero que sobre em dez/29</label>${segAp('metaModo',AP_METAS,c.metaModo)}${c.metaModo==='valor'?din('meta','Valor',n(c.meta)):`<div class="m">Meta: ${inteiro(apAlvo(c,r))}.</div>`}</div>
+  <div class="card"><b>Entradas</b>${sn('carroOn','Vender o carro',c.carroOn)}${c.carroOn?din('carroV','Valor do carro',n(r.carroV))+mes('carroM','Mês da venda',r.carroM):'<div class="m">Sem vender, inclua os custos do carro em Despesas Mínimas.</div>'}
+    ${campo('fiiDy','Rendimento médio dos FIIs (% ao mês, sobre o saldo total)',d(c.fiiDy))}<div class="m">Sobre os ${inteiro(r.inicio.fii+r.inicio.liq)} de hoje, dá ${inteiro((r.inicio.fii+r.inicio.liq)*c.fiiDy/100)} por mês.</div>${campo('cupom','Cupom do Tesouro com juros semestrais (% do saldo, em jan e jul)',d(c.cupom))}${campo('irPrev','IR no resgate do VGBL (% sobre o rendimento)',d(c.irPrev))}${din('prevAporte','Quanto do saldo de hoje do VGBL é aporte (opcional)',n(c.prevAporte),'placeholder="em branco: IR sobre tudo"')}${r.prevIR?`<div class="m">Resgate de ${inteiro(r.prevIR.bruto)}, IR de ${inteiro(r.prevIR.ir)}, entram ${inteiro(r.prevIR.bruto-r.prevIR.ir)}.</div>`:''}<label>Modalidade do FGTS</label>${segAp('fgtsMod',[['aniv','Saque-aniversário'],['resc','Saque-rescisão']],c.fgtsMod)}${c.fgtsMod==='aniv'?campo('mesFgts','Mês do saque-aniversário (1 a 12)',c.mesFgts)+'<div class="m">Na demissão sai só a multa. A volta ao saque-rescisão leva 25 meses para valer. Confira a sua modalidade no app FGTS.</div>':''}</div>
   <div class="card"><b>Juros e inflação</b><div class="apgr"><span></span><small>2027</small><small>2028</small><small>2029</small><span>Juros % a.a.</span>${[2027,2028,2029].map(y=>`<input data-api="juros.${y}" inputmode="decimal" value="${d(c.juros[y])}">`).join('')}<span>Inflação %</span>${[2027,2028,2029].map(y=>`<input data-api="ipca.${y}" inputmode="decimal" value="${d(c.ipca[y])}">`).join('')}</div>${campo('ir','Imposto sobre os juros e o cupom (%)',d(c.ir))}${campo('jurosRenda','Juro real do Renda+ (% ao ano, acima da inflação)',d(c.jurosRenda))}</div>
   <div class="card"><b>Venda dos FII a liquidar</b>${mes('fiiDe','Vender de',c.fiiDe)}${mes('fiiAte','Até',c.fiiAte)}
     <div class="m">${c.fiiVendas.length?'A lista abaixo substitui o período.':`${inteiro(r.inicio.liq)} divididos em ${Math.max(1,difMes(c.fiiDe,c.fiiAte)+1)} meses: ${inteiro(r.inicio.liq/Math.max(1,difMes(c.fiiDe,c.fiiAte)+1))} por mês. Se quiser, informe fundo por fundo abaixo.`}</div>
     ${c.fiiVendas.map((p,i)=>`<div class="apl"><span>${esc(p.n)}<small>${rotMes(p.m)}</small></span><b>${inteiro(p.v)}</b><button type="button" class="apx" data-apfx="${i}" aria-label="Excluir">✕</button></div>`).join('')}
-    <label>Fundo</label><input id="apfn" placeholder="ex.: XXXX11" autocapitalize="characters"><label>Valor</label><input id="apfv" inputmode="decimal" placeholder="0,00"><label>Mês</label><input id="apfm" type="month" min="2027-01" max="${AP_FIM}"><button type="button" class="pri" id="apfad">+ Incluir venda</button></div>
+    <label>Fundo</label><input id="apfn" placeholder="ex.: XXXX11" autocapitalize="characters"><label>Valor</label><input id="apfv" data-din inputmode="numeric" placeholder="0,00"><label>Mês</label><input id="apfm" type="month" min="2027-01" max="${AP_FIM}"><button type="button" class="pri" id="apfad">+ Incluir venda</button></div>
   <div class="card"><b>Entradas e gastos pontuais</b>${c.pontuais.map((p,i)=>`<div class="apl"><span>${esc(p.n)}<small>${rotMes(p.m)}</small></span><b class="${p.v<0?'neg':'pos'}">${p.v<0?'−':'+'}${inteiro(Math.abs(p.v))}</b><button type="button" class="apx" data-apx="${i}" aria-label="Excluir">✕</button></div>`).join('')}
-    <label>Descrição</label><input id="apn" placeholder="ex.: reforma"><label>Valor</label><input id="apv" inputmode="decimal" placeholder="0,00"><label>Mês</label><input id="apm" type="month" min="2027-01" max="${AP_FIM}"><div class="pills seg" id="aps"><button type="button" class="on" data-s="-1">Gasto</button><button type="button" data-s="1">Entrada</button></div><button type="button" class="pri" id="apad">+ Incluir</button></div>
+    <label>Descrição</label><input id="apn" placeholder="ex.: reforma"><label>Valor</label><input id="apv" data-din inputmode="numeric" placeholder="0,00"><label>Mês</label><input id="apm" type="month" min="2027-01" max="${AP_FIM}"><div class="pills seg" id="aps"><button type="button" class="on" data-s="-1">Gasto</button><button type="button" data-s="1">Entrada</button></div><button type="button" class="pri" id="apad">+ Incluir</button></div>
   <div class="card"><b>Papel de cada aplicação</b><div class="m">Toque para mudar.</div>${ln.map(x=>`<button type="button" class="apa" data-apa="${x.id}"><span>${esc(x.nome)}<small>${esc(x.inst)} · ${inteiro(saldoEm(x,B.k))}</small></span><em>${AP_CL[classeAp(c,x)]}</em></button>`).join('')}</div>
   <button type="button" id="apzera">↺ Voltar às premissas iniciais</button>`;
 }
@@ -2471,7 +2472,8 @@ function telaApos(){
   if(rolagem){const n=main.querySelector('.apw');if(n){n.scrollTop=rolagem[0];n.scrollLeft=rolagem[1]}}
   let pend=false; const redesenha=()=>setTimeout(()=>{if(pend&&view==='apos'&&!document.activeElement?.dataset?.api){pend=false;telaApos()}},60);
   const salva=o=>{gravarAp({...apCfg(),...o});pend=true;redesenha()};
-  q('[data-api]').forEach(i=>{i.onblur=redesenha;i.onfocus=()=>i.type!=='month'&&i.select();i.onchange=()=>{const [k,y]=i.dataset.api.split('.'), t=i.value.trim();
+  q('[data-din]').forEach(i=>{i.oninput=()=>i.value=mascara(i.value.replace(/\D/g,'').slice(0,11))});
+  q('[data-api]').forEach(i=>{i.onblur=()=>{if(i.value!==i.defaultValue)i.onchange();redesenha()};i.onfocus=()=>i.type!=='month'&&i.select();i.onchange=()=>{i.defaultValue=i.value;const [k,y]=i.dataset.api.split('.'), t=i.value.trim();
     let v=i.type==='month'?(t||null):t===''?null:lerValor(t.replace('%',''));
     if(t!==''&&v===null)return telaApos();
     if(y)return salva({[k]:{...apCfg()[k],[y]:v??AP_PAD[k][y]}});
