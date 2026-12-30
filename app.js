@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.112';
+const VERSAO='1.113';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1898,19 +1898,27 @@ const cfgMin=()=>({itens:{},extras:[],pct:[10,15],...S.cfg.minimas});
 function essencial(cat,sub){
   if(/manuten|presentes$|^presentes/i.test(sub)&&!/mercado/i.test(sub))return false;
   if(/^(moradia|condom[ií]nio|mercado|impostos)$/i.test(cat))return true;
-  return /mercado|farm[aá]cia|consultas|plano de sa|combust|seguro|transporte p[uú]blico/i.test(sub);
+  return /mercado|farm[aá]cia|consultas|plano de sa|combust|impostos e doc|seguro|transporte p[uú]blico/i.test(sub);
 }
 function despesasAno(ano){
   const m=new Map(), cfg=cfgMin();
   for(const x of S.lanc){
     if(x.tipo!=='mov'||x.sal||anoDe(x)!==ano||/^(poupan|reembolso|desconto|sal[aá]rio)/i.test(x.cat||''))continue;
-    if(/carro/i.test(x.cat||'')&&!/p[uú]blico/i.test(x.sub||''))continue; // sem emprego o carro seria vendido
+    if(/^(mercado|viagens)$/i.test(x.cat||'')||/manuten|[oó]culos|farm[aá]cia|consultas|imposto de renda/i.test(x.sub||''))continue;
+    if(/^compras/i.test(x.cat||'')&&!/mercado/i.test(x.sub||''))continue;
     const v=-valorDe(x); if(!(v>0))continue;
     const nome=String(x.desc||'').replace(/\s*\(?\d+\s*(\/\s*\d+)?\)?\s*$/,'').trim()||x.desc, k=semAcento(nome);
     let d=m.get(k); if(!d)m.set(k,d={k,nome,cat:x.cat||'Outros',sub:x.sub||'',total:0,meses:new Set()});
     d.total+=v; d.meses.add(x.mes);
   }
-  return [...m.values()].map(d=>{const a=cfg.itens[d.k]||{}, auto=r2(d.total/12);return{...d,auto,valor:a.v??auto,on:a.on??essencial(d.cat,d.sub)}});
+  // fora da lista: nomes marcados no arquivo de despesas e abastecimento avulso
+  const fora=cfg.ocultar||[];
+  return [...m.values()].filter(d=>!fora.some(t=>d.k.includes(t))&&!(/combust/i.test(d.sub)&&d.meses.size<3)).map(d=>{const a=cfg.itens[d.k]||{}, auto=r2(d.total/12);return{...d,auto,valor:a.v??auto,on:a.on??essencial(d.cat,d.sub)}});
+}
+async function aplicarMinimas(d){
+  const c=cfgMin(), nomes=new Set(d.extras.map(e=>e.n));
+  S.cfg.minimas={...c,itens:{...c.itens,...d.itens},extras:[...c.extras.filter(e=>!nomes.has(e.n)),...d.extras],ocultar:d.ocultar,importado:true};
+  await gravar([['set','meta/config',S.cfg]]); avisar('Despesas mínimas atualizadas.'); render();
 }
 const anoMin=()=>anosDados().has(minAno)?minAno:anoPadrao();
 function minimas(){
@@ -1929,12 +1937,14 @@ function telaMinCfg(){
   const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small>${d.meses.size===1?'uma vez no ano':d.meses.size+' meses no ano'}${d.valor!==d.auto?` · planilha: ${nf(d.auto)}`:''}</small></span><input data-minv="${esc(d.k)}" inputmode="decimal" value="${nf(d.valor)}" aria-label="Valor por mês de ${esc(d.nome)}"></div>`;
   const avulso=d=>!d.on&&d.meses.size<3&&cfgMin().itens[d.k]===undefined;
   const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span>${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
-  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha. Gastos com carro ficam de fora.</div></div>
+  main.innerHTML=`${irTest('minfim','Ver os totais →')}${pillsMin()}<div class="card"><b>${brl(total)} por mês</b><div class="m">Marque o que é indispensável. O valor é a média mensal de ${anoMin()} (gastos anuais divididos por 12). Toque no valor para ajustar; apague para voltar ao da planilha. </div></div>
+  ${cfgMin().importado?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
   <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
   <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span><b>${nf(e.valor)}</b></div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor por mês</label><input id="mval" inputmode="decimal" placeholder="0,00"><button type="button" id="mad">+ Incluir</button></div>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
+  const arq=$('#marq'); if(arq)arq.onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.tipo!=='minimas')throw 0;await aplicarMinimas(d)}catch{avisar('Arquivo não reconhecido.')}};
   $('#mavu').ontoggle=e=>{minAvulsos=e.target.open};
   const muda=(k,f)=>{const c=cfgMin();c.itens={...c.itens,[k]:{...c.itens[k]}};f(c.itens[k]);gravarMin(c);telaMinCfg()};
   main.querySelectorAll('[data-minp]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const v=lerValor(e.value.replace('%',''));if(v===null)return telaMinCfg();const c=cfgMin();c.pct=c.pct.map((p,i)=>i===+e.dataset.minp?Math.abs(v):p);gravarMin(c);telaMinCfg()}});
@@ -1949,7 +1959,7 @@ function telaMinFim(){
   main.innerHTML=`${irTest('mincfg','← Voltar para Configuração')}${pillsMin()}<div class="card"><b>Despesas mínimas · ${anoMin()}</b><div class="m">Valores por mês. As colunas com percentual são a folga de segurança.</div>
   <table class="ttab mtab"><tr><th></th><th>Hoje</th>${cfgMin().pct.map(p=>`<th>+${String(p).replace('.',',')}%</th>`).join('')}</tr>${porCat(dentro).map(([c,it,t])=>`<tr class="tt"><th>${esc(c)}</th>${cels(t)}</tr>${it.map(d=>`<tr><th><small>${esc(d.nome)}</small></th>${cels(d.valor)}</tr>`).join('')}`).join('')}
   <tr class="tt tot"><th>Total por mês</th>${cels(total)}</tr><tr class="tt"><th>Por ano</th>${cels(total*12)}</tr><tr><th>Reserva de 6 meses</th>${cels(total*6)}</tr></table>
-  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança e sem carro, é ${inteiro(todas)} por mês.</div></div>`;
+  <div class="m">A média de todos os gastos de ${anoMin()}, sem poupança e sem as linhas retiradas, é ${inteiro(todas)} por mês.</div></div>`;
   ligaMin(telaMinFim);
 }
 // ---------- prestação de contas ----------
@@ -2143,7 +2153,7 @@ function telaConfig(){
 }
 function baixar(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
 async function importar(f){
-  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
+  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='minimas')return aplicarMinimas(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
   if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos e ajustes pelos do arquivo?'))return;
   const ids=new Set(d.lanc.map(x=>x.id));
   await gravar([...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...d.lanc.map(x=>['set','lanc/'+x.id,x]),['set','meta/saldos',d.saldos],...(d.inv?[['set','meta/invest',d.inv]]:[]),...(d.sal?[['set','meta/salario',d.sal]]:[]),...(d.rac?[['set','meta/racional',d.rac]]:[]),...(d.pat?[['set','meta/patrimonio',d.pat]]:[]),...(d.fgts?[['set','meta/fgts',d.fgts]]:[]),...(d.viagem?[['set','meta/viagem',d.viagem]]:[]),...(d.irpf?[['set','meta/irpf',d.irpf]]:[]),['set','meta/config',{contas:d.contas,meios:d.meios,categorias:d.categorias,aprendido:d.aprendido||{},pessoas:d.pessoas||d.config?.pessoas||[]}]]);
