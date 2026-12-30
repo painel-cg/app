@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.136';
+const VERSAO='1.137';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -205,6 +205,8 @@ function avisoAno(){
 }
 function render(){
   if(!anoInicial&&S.lanc.length){anoInicial=true;anoP=anoPadrao()}
+  if(view!=='plan')apagaDestaque();
+  else if(destaque&&!destaque.visto){const y=S.lanc.find(z=>z.id===destaque.id); if(y&&anoDe(y)!==anoP){anoP=anoDe(y);posPlan=[0,0]}}
   const pw=$('.planw'); if(pw&&!pw.closest('.guardada'))posPlan=[pw.scrollLeft,pw.scrollTop];
   usarTela(view==='plan'?telaGuardada:telaGeral); if(view==='plan')telaGeral.innerHTML='';
   garantirReembolso(); garantirInter(); garantirOrdem(); garantir13(); limparRotulo13(); mover13(); subcategorias13(); garantirEspeciais(); sincFgts(); fotoPat();
@@ -224,6 +226,7 @@ function render(){
   if(!posicionou&&view==='plan'&&S.lanc.length){posicionou=true;const m=mesVigente();if(m>=2&&m<=12){irMes(m);const w=$('.planw');posPlan=[w.scrollLeft,w.scrollTop]}}
   document.documentElement.style.setProperty('--capa-h',$('.capa').offsetHeight+'px');
   mesesTopo();
+  mostraDestaque();
   const eq=$('#eqa'); eq.hidden=view!=='plan'; eq.classList.toggle('on',!!S.cfg.autoEq); eq.setAttribute('aria-pressed',!!S.cfg.autoEq); eq.title='Equalização automática '+(S.cfg.autoEq?'ligada':'desligada');
   agendarEq();
 }
@@ -495,7 +498,7 @@ function corpoMes(m,f){
   // o cartão "ainda não definido" vem sempre logo depois do Conta / Pix
   const pos=x=>/n[aã]o definido/i.test(meio(x.meio)?.nome||'')?aposConta:S.cfg.meios.findIndex(k=>k.id===x.meio);
   const doMes=S.lanc.filter(x=>x.mes===m&&anoDe(x)===anoP), passa=x=>(!catsF.size||catsF.has(x.cat))&&(!f||norm([x.desc,x.cat,meio(x.meio)?.nome].join(' ')).includes(f)), soPg=modoPg==='pagos', filtrando=!!f||catsF.size>0||soPg;
-  const visiveis=doMes.filter(x=>passa(x)&&(modoPg==='todos'||!!x.pago===soPg)).sort((a,b)=>pos(a)-pos(b)||ordemManual(a)-ordemManual(b)||ordemReemb(a)-ordemReemb(b)||chaveData(a).localeCompare(chaveData(b))||(a.ord??1e15)-(b.ord??1e15));
+  const visiveis=doMes.filter(x=>x.id===destaque?.id||passa(x)&&(modoPg==='todos'||!!x.pago===soPg)).sort((a,b)=>pos(a)-pos(b)||ordemManual(a)-ordemManual(b)||ordemReemb(a)-ordemReemb(b)||chaveData(a).localeCompare(chaveData(b))||(a.ord??1e15)-(b.ord??1e15));
   const fixa=transfFixa;
   const corre={...s.inicio}, anda=l=>l.filter(x=>!x.pago).forEach(x=>{for(const[c,v]of Object.entries(efeito(x)))corre[c]=(corre[c]||0)+v});
   const linhaGrupo=(titulo,l,chave,cls)=>{const t=soPg?junta(...l.map(x=>x.aplicado||efeito(x))):junta(...l.filter(x=>!x.pago).map(x=>efeito(x))), ruins=soPg?[]:S.cfg.contas.filter(c=>(t[c.id]||0)<-.004&&corre[c.id]<-.004);
@@ -579,10 +582,22 @@ function menuPagas(){
 }
 function alternarFiltros(){filtrosAbertos=!filtrosAbertos;$('#filtros').hidden=!filtrosAbertos;marcaFiltro()}
 let posPlan=[0,0]; // onde a planilha estava antes de redesenhar
+let destaque=null; // {id, visto}: lançamento recém-feito
+function mostraDestaque(){
+  if(!destaque||view!=='plan')return;
+  const w=$('.planw'), tr=w?.querySelector(`tr.item[data-id="${destaque.id}"]`); if(!tr)return;
+  tr.classList.add('novo'); if(destaque.visto)return; destaque.visto=true;
+  const r=tr.getBoundingClientRect(), b=w.getBoundingClientRect();
+  w.scrollTop+=r.top-b.top-(w.clientHeight-r.height)/2; w.scrollIntoView({block:'nearest'}); posPlan=[w.scrollLeft,w.scrollTop];
+}
+function apagaDestaque(){if(!destaque?.visto)return; destaque=null; document.querySelectorAll('.plan tr.novo').forEach(t=>t.classList.remove('novo'))}
+document.addEventListener('click',apagaDestaque,true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)apagaDestaque()});
 function lista(){
   const el=$('#lista'); if(!el)return; chavePlan=null; const antigo=$('.planw'), pos=antigo?[antigo.scrollLeft,antigo.scrollTop]:posPlan, f=norm(filtro);
   el.innerHTML=`<div class="planw"><table class="plan">${MES.map((_,i)=>corpoMes(i+1,f)).join('')}</table></div>`;
   const w=$('.planw');w.scrollLeft=pos[0];w.scrollTop=pos[1];
+  mostraDestaque();
 }
 function irMes(m){const w=$('.planw'),t=$('#m'+m);if(!w||!t)return;w.scrollTop+=t.getBoundingClientRect().top-w.getBoundingClientRect().top;w.scrollIntoView({block:'nearest'})}
 const curto=v=>Math.abs(v)>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(v).toLocaleString('pt-BR');
@@ -2818,7 +2833,7 @@ function formulario(x,tipo,ini={}){
    <div id="vt">${pills('vtipo',[['total','O valor é o total'],['cada','O valor é de cada parcela']],'total')}</div><div class="conv" id="previa"></div></div>`:''}
   <label id="lm">Mês</label>${pills('mes',meses,mes0)}<div class="entra"><span id="onde"></span></div>
   ${t?`<label>De</label>${pills('conta',contas,x?.conta??ini.conta??DE)}<label>Para</label>${pills('para',contas,x?.para??ini.para??PARA)}`:
-   `${gasto?`<label>Meio de pagamento</label>${pills('meio',S.cfg.meios.map(m=>[m.id,m.nome]),x?.meio??m1.id)}`:''}
+   `${gasto?`<label id="lmeio">Meio de pagamento <span class="faltameio" hidden>· escolha um</span></label>${pills('meio',S.cfg.meios.map(m=>[m.id,m.nome]),x?.meio??'')}`:''}
     <label>${gasto?'Sai da conta':'Entra na conta'}</label>${pills('conta',contas,x?.conta??(gasto?m1.conta:DE))}
     ${sl?'':`<label>Categoria</label>${pills('cat',S.cfg.categorias.filter(c=>c.nome!=='Transferência').map(c=>[c.nome,c.nome]),x?.cat??(gasto?'Outros':'Reembolsos'),true)}<label>Subcategoria</label><select name="sub"></select>`}`}
   ${!novo?`<label>Parcela</label><input name="parcela" value="${esc(x.parcela)}" placeholder="à vista">`:''}
@@ -2846,7 +2861,9 @@ function formulario(x,tipo,ini={}){
   const dataCompra=m=>sl?dataEm(m):dataIso()?brData(dataIso()):diaR()?String(diaR()):'';
   // dia gravado em cada mês de um lançamento que repete (ou de parcelas sem data da compra)
   const diaDoMes=m=>sl?dataEm(m):dia()?String(dia()):'';
+  const semMeio=()=>gasto&&!R('meio')&&!x?.meio;
   const atualizar=()=>{
+    const falta=semMeio(); $('#ok').classList.toggle('falta',falta); const fm=f.querySelector('.faltameio'); if(fm)fm.hidden=!falta;
     const us=R('moeda')==='USD'; $('#cambio').hidden=!us; $('#conv').textContent=us&&isFinite(reais())?'= '+brl(reais()):'';
     const rep=novo?R('rep'):'vista', m=+R('mes'), kc=gasto?meio(R('meio')):null;
     if(!sl)$('#qualdia').textContent=dataIso()&&diaR()?`Vale o dia ${dia()}, da data da compra.`:'';
@@ -2873,7 +2890,7 @@ function formulario(x,tipo,ini={}){
     marca('cat',igual?.cat??(porPalavra!=='Outros'?porPalavra:sugestoes[0]?.cat??'Outros'));
   }
   $('#sug').onclick=e=>{const b=e.target.closest('[data-sug]');if(!b)return;e.stopPropagation();const y=sugestoes[b.dataset.sug];
-    el.desc.value=y.desc; if(!t){ if(!sl)marca('cat',y.cat); if(gasto)marca('meio',y.meio); marca('conta',y.conta) } else {marca('conta',y.conta);marca('para',y.para)}
+    el.desc.value=y.desc; if(!t){ if(!sl)marca('cat',y.cat); if(gasto&&!novo)marca('meio',y.meio); if(!gasto||!novo||!R('meio'))marca('conta',y.conta) } else {marca('conta',y.conta);marca('para',y.para)}
     catManual=true; $('#sug').innerHTML=''; atualizar(); subcategoria()};
   let subManual=false;
   function subcategoria(){const el_=f.querySelector('[name=sub]');if(!el_)return;const c=R('cat'), atual=subManual?el_.value:(subDaDesc(el.desc.value,c)||(x&&x.cat===c?x.sub:''));el_.innerHTML=opSubs(c,atual)}
@@ -2898,11 +2915,12 @@ function formulario(x,tipo,ini={}){
   const salvarForm=async()=>{
     const us=R('moeda')==='USD', digitado=num(el.valor.value), cot=us?num(el.cot.value):null, val=reais();
     if(!el.desc.value.trim())return avisar('Informe a descrição.');
+    if(semMeio()){$('#lmeio').scrollIntoView({block:'center'});return avisar('Escolha o meio de pagamento.')}
     if(us&&!(cot>0))return avisar('Informe a cotação do dólar.');
     if(!x?.auto&&el.valor.value&&!(val>=0))return avisar('Informe um valor válido.');
     if(t&&R('conta')===R('para'))return avisar('Escolha contas diferentes.');
     const sinal=gasto?-1:1, valor=r2(Math.abs(val||0)*sinal)||0, pago=el.pago.checked;
-    const comum={tipo:t?'transf':'mov',desc:el.desc.value.trim(),valor,conta:R('conta'),cat:t?'Transferência':sl?'Salário':R('cat'),meio:gasto?R('meio'):'conta',sal:sl,obs:el.obs.value.trim(),
+    const comum={tipo:t?'transf':'mov',desc:el.desc.value.trim(),valor,conta:R('conta'),cat:t?'Transferência':sl?'Salário':R('cat'),meio:gasto?R('meio')??x?.meio:'conta',sal:sl,obs:el.obs.value.trim(),
       moeda:us?'USD':'BRL',valorUsd:us?digitado||0:null,cotacao:cot,para:t?R('para'):null,ent:!gasto&&!t};
     comum.sub=f.querySelector('[name=sub]')?.value??subDaDesc(comum.desc,comum.cat);
     const cfg={...S.cfg}; let mudouCfg=false;
@@ -2918,6 +2936,7 @@ function formulario(x,tipo,ini={}){
         const y={...comum,id:uid()+i,grupo,mes:mm,...(aa!==2027?{ano:aa}:{}),q:q(),dia:rep==='fixo'||(rep==='parc'&&!dataIso())?diaDoMes(mm):dataCompra(m0),ord:Date.now(),parcela:rep==='parc'?`${i+1}/${n}`:''};
         if(porTotal){y.valor=Math.sign(valor)*(base+(i<cent-base*n?1:0))/100; if(us)y.valorUsd=r2(digitado/n)}
         if(ehEq(y)&&y.valor)y.fixo=true;
+        if(!i)destaque={id:y.id,visto:false};
         ops.push(['set','lanc/'+y.id,marcar(y,pago&&i===0)]);
       }
     }else{
