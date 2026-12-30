@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.113';
+const VERSAO='1.114';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -70,7 +70,7 @@ function categorizar(desc){
 
 // ---------- gravação ----------
 let nGravou=0; // conta as alterações feitas aqui, para saber se a planilha guardada ainda vale
-const gravar=ops=>(nGravou++,db.batch(ops)).catch(e=>avisar('Não gravou: '+e.message));
+const gravar=ops=>(ops.some(o=>/^(lanc\/|meta\/(saldos|config))/.test(o[1]))&&nGravou++,db.batch(ops)).catch(e=>avisar('Não gravou: '+e.message));
 const incs=(d,sinal=1)=>Object.entries(d||{}).filter(([,v])=>v).map(([c,v])=>['inc','meta/saldos',c,r2(v*sinal)]);
 async function alternarPago(x){
   if(!x.pago){ marcarPagas([x],`${x.desc}: ${x.tipo==='transf'?'transferido':valorDe(x)>0?'recebido':'pago'}`);
@@ -108,7 +108,8 @@ let posicionou=false;
 function mesesTopo(){
   const n=$('#mn'); if(!n.childElementCount)n.innerHTML=MES.map((x,i)=>`<button type="button" data-mh="${i+1}" aria-label="${x} de 2027">${x.slice(0,3)}</button>`).join('');
   // ponto discreto nos meses com algum saldo negativo (mesma regra do ⚠ no título do mês)
-  for(const b of n.children){const s=saldosDoMes(+b.dataset.mh), ruim=[...new Set([s.antes15,s.antes30,s.fim].flatMap(o=>negativas(junta(o))))];
+  const doAno=saldosAno();
+  for(const b of n.children){const s=doAno(+b.dataset.mh), ruim=[...new Set([s.antes15,s.antes30,s.fim].flatMap(o=>negativas(junta(o))))];
     b.classList.toggle('neg-m',!!ruim.length); b.title=ruim.length?'Saldo negativo: '+ruim.join(', '):''}
   marcaMes();
 }
@@ -130,10 +131,10 @@ function planoEq(){
       if(todas.some(x=>x.pago||x.fixo))continue;
       doAno.push({i,a,m,q,linhas:todas,antes:todas.reduce((a_,x)=>a_+x.valor,0)}); todas.forEach(x=>x.valor=0);}
     for(const k of doAno){
-      const s=saldosDoMes(k.m), o=k.q===1?s.antes15:s.antes30, b=o[DE]||0, n=o[PARA]||0;
+      const mes=saldosAno(a), s=mes(k.m), o=k.q===1?s.antes15:s.antes30, b=o[DE]||0, n=o[PARA]||0;
       let menor=b; // o que o Bradesco ainda vai precisar nas quinzenas seguintes
-      for(let j=k.i+1;j<24;j++){const t=saldosDoMes(Math.floor(j/2)+1);menor=Math.min(menor,(j%2?t.antes30:t.antes15)[DE]||0)}
-      menor=Math.min(menor,saldosDoMes(12).fim[DE]||0);
+      for(let j=k.i+1;j<24;j++){const t=mes(Math.floor(j/2)+1);menor=Math.min(menor,(j%2?t.antes30:t.antes15)[DE]||0)}
+      menor=Math.min(menor,mes(12).fim[DE]||0);
       const baixo=v=>Math.floor((v-FOLGA)/100)*100;
       // não deixa o Bradesco faltar depois; mas cobre o Nubank agora se ele precisar
       const novo=Math.max(0,baixo(menor),Math.min(Math.ceil(Math.max(0,-n)/100)*100,baixo(b)));
@@ -141,7 +142,8 @@ function planoEq(){
       else if(novo){const x={id:`eq-${a}-${k.m}-${k.q}`,ano:a,mes:k.m,q:k.q,dia:'',desc:'Transferência BRA >> NUBANK',cat:'Transferência',sub:'',valor:novo,conta:DE,para:PARA,meio:'conta',parcela:'',obs:'',ord:Date.now(),tipo:'transf',pago:false};copia.push(x);k.linhas=[x]}
       k.novo=novo;
     }
-    for(let i=ini;i<24;i++){const m=Math.floor(i/2)+1, t=saldosDoMes(m), o=i%2?t.antes30:t.antes15, r=negativas(junta(o)).filter(n_=>n_!==nomeConta(INTER));
+    const final=saldosAno(a);
+    for(let i=ini;i<24;i++){const m=Math.floor(i/2)+1, t=final(m), o=i%2?t.antes30:t.antes15, r=negativas(junta(o)).filter(n_=>n_!==nomeConta(INTER));
       if(r.length)presas.push(`${MES[m-1].slice(0,3)}${a>2027?'/'+(a%100):''} ${i%2+1}ª (${r.join(', ')})`)}
     qs.push(...doAno);
    }
@@ -155,13 +157,15 @@ function planoEq(){
   }
   return{ops,mudancas,presas,antigas,novas};
 }
-let tEq=0;
+let tEq=0, eqFeita=null;
 function agendarEq(){
   clearTimeout(tEq); if(!S.cfg.autoEq)return;
   tEq=setTimeout(async()=>{
     if(!S.cfg.autoEq||S.servidor===false||!S.lanc.length||!Object.keys(S.saldos).length)return;
     if(document.querySelector('dialog[open]'))return agendarEq(); // espera fechar a janela em uso
-    const p=planoEq(); if(!p.ops.length)return;
+    const chave=[nGravou,S.lanc,S.saldos,S.cfg,new Date().toDateString()];
+    if(eqFeita&&chave.every((v,i)=>v===eqFeita[i]))return;
+    const p=planoEq(); eqFeita=chave; if(!p.ops.length)return;
     await gravar(p.ops);render();
     if(p.mudancas.length)aviso(`Transferências ajustadas: ${p.mudancas[0]}${p.mudancas.length>1?` (+${p.mudancas.length-1})`:''}`,async()=>{
       // desfazer trava os valores anteriores, senão seriam recalculados na hora
@@ -238,6 +242,17 @@ function saldosDoMes(m,a=anoP){
   for(const x of S.lanc){if(x.pago)continue; const i=idx(x); if(i<T)antes.push(efeito(x)); else if(i===T)doMes.push([x,efeito(x)])}
   const base=junta(...antes), ate=f=>junta(base,...doMes.filter(([x])=>f(x)).map(y=>y[1]));
   return {inicio:base,antes15:ate(x=>x.q===1&&!x.sal),apos15:ate(x=>x.q===1),antes30:ate(x=>x.q===1||(!x.sal&&!depoisSal(x))),posSal:ate(x=>!depoisSal(x)),fim:ate(()=>true)};
+}
+// o mesmo que saldosDoMes para um ano inteiro, lendo os lançamentos uma vez só
+function saldosAno(a=anoP){
+  const T0=(a-2027)*12, antes=[S.saldos], por=Array.from({length:13},()=>[]), meses=[];
+  for(const x of S.lanc){if(x.pago)continue; const i=idx(x)-T0; if(i<1)antes.push(efeito(x)); else if(i<=12)por[i].push([x,efeito(x)])}
+  let base=junta(...antes), feito=0;
+  return m=>{
+    while(feito<m){const d=por[++feito], ini=base, ate=f=>junta(ini,...d.filter(([x])=>f(x)).map(y=>y[1])), fim=ate(()=>true);
+      meses[feito]={inicio:ini,antes15:ate(x=>x.q===1&&!x.sal),apos15:ate(x=>x.q===1),antes30:ate(x=>x.q===1||(!x.sal&&!depoisSal(x))),posSal:ate(x=>!depoisSal(x)),fim}; base=fim}
+    return meses[m];
+  };
 }
 // quais linhas a planilha mostra: não pagas, só pagas ou todas
 let modoPg='abertos'; try{const v=localStorage.getItem('ver-pagas');modoPg=v==='1'?'todos':['todos','pagos'].includes(v)?v:'abertos'}catch{}
