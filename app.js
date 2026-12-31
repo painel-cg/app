@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.143';
+const VERSAO='1.144';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2770,9 +2770,11 @@ function telaPrest(){
   clica('#pimg',()=>enviarImagem(d)); clica('#ptxt',()=>copiarTexto(d)); clica('#pnovo',()=>novoItemPrest(ano,m));
 }
 let catMes=0, catSel='', comPoupanca=false;
+// parte do total, para a pizza e a lista ao lado
+const parte=(n,t)=>{const p=t?n/t*100:0;return p>0&&p<1?'<1%':Math.round(p)+'%'};
 function rosca(l,total){
   let ac=0; const R=15.915;
-  return `<svg viewBox="0 0 42 42" class="rosca" role="img">${l.map(([c,v])=>{const p=v/total*100,o=25-ac;ac+=p;return `<circle data-cat="${esc(c)}" cx="21" cy="21" r="${R}" style="stroke:${cor(c)};opacity:${catSel&&catSel!==c?.3:1}" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${o}"/>`}).join('')}<text x="21" y="21">${curto(catSel?(l.find(x=>x[0]===catSel)?.[1]||0):total)}</text><text x="21" y="26" class="leg">${esc(catSel?catSel.split(' ')[0]:'total')}</text></svg>`;
+  return `<svg viewBox="0 0 42 42" class="rosca" role="img">${l.map(([c,v])=>{const p=v/total*100,o=25-ac;ac+=p;return `<circle data-cat="${esc(c)}" cx="21" cy="21" r="${R}" style="stroke:${cor(c)};opacity:${catSel&&catSel!==c?.3:1}" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${o}"/>`}).join('')}<text x="21" y="21">${curto(catSel?(l.find(x=>x[0]===catSel)?.[1]||0):total)}</text><text x="21" y="26" class="leg">${esc(catSel?catSel.split(' ')[0]+' · '+parte(l.find(x=>x[0]===catSel)?.[1]||0,total):'total')}</text></svg>`;
 }
 // de quem é o gasto: cartões marcados como reembolso são da outra pessoa; o resto é do dono
 let catQuem='eu';
@@ -2827,7 +2829,7 @@ function telaCat(){
   <div class="linhacat"><label class="chave"><input type="checkbox" id="cp" ${comPoupanca?'checked':''}> Incluir poupança</label>${catSel?`<button type="button" class="tf" data-cat="${esc(catSel)}">✕ ${esc(catSel)} · ver todas</button>`:'<span class="m">Toque numa categoria para filtrar</span>'}</div>
   <div class="kpis">${kpis}</div>
   <div class="quadros">
-  ${card('Para onde vai',`<div class="dois">${total?rosca(l,total):''}<div class="rank">${l.map(([c,val])=>`<button data-cat="${esc(c)}" class="${catSel===c?'on':''}" style="--k:${cor(c)}"><span>${esc(c)}</span><em>${inteiro(val)}</em><i style="width:${val/l[0][1]*100}%"></i></button>`).join('')||'<span class="m">Sem gastos.</span>'}</div></div>`,'alto')}
+  ${card('Para onde vai',`<div class="dois">${total?rosca(l,total):''}<div class="rank">${l.map(([c,val])=>`<button data-cat="${esc(c)}" class="${catSel===c?'on':''}" style="--k:${cor(c)}"><span>${esc(c)}</span><em>${inteiro(val)}<small>${parte(val,total)}</small></em><i style="width:${val/l[0][1]*100}%"></i></button>`).join('')||'<span class="m">Sem gastos.</span>'}</div></div>`,'alto')}
   ${card('Maiores gastos',maiores.slice(0,15).map(x=>`<div class="row" data-e="${x.id}"><div class="d">${esc(x.desc)} <span class="m">${MES[x.mes-1].slice(0,3)}</span></div><div>${brl(v(x))}</div></div>`).join('')||'<div class="m">Sem gastos.</div>','alto')}
   ${card((catSel?esc(catSel):'Todas as categorias')+' · mês a mês',barras(porMes,porMes.map((_,i)=>catMes&&catMes!==i+1?'var(--l)':corFoco),MES.map((n,i)=>({t:n.slice(0,3),attr:`data-cm="${i+1}"`})),curto,largGraf()).replace('class="graf"','class="graf cheio"'),'larga')}
   ${card(catSel?'Por subcategoria':'Subcategorias que mais pesam',linhas(agrupa(foco,x=>x.sub||(catSel?'(sem subcategoria)':x.cat)).slice(0,catSel?20:8)),'medio')}
