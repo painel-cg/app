@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.141';
+const VERSAO='1.142';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1490,7 +1490,7 @@ function codDe(x){const n=x.nome.toUpperCase();
 function autoBens(y){
   const l=[], A=anoIr(y);
   if(A.declarado)return l;
-  if(S.inv)for(const x of ativos()){if(x.inst==='FGTS')continue;const v=x.h?.[(y+1)+'-01']??x.h?.[y+'-12']??0;if(!v)continue;
+  if(S.inv)for(const x of ativos()){if(x.inst==='FGTS')continue;const v=x.h?.[y+'-12']??0;if(!v)continue;
     l.push({id:x.id,auto:'inv',cod:codDe(x),disc:x.nome+' - '+x.inst,cnpj:'',va:null,vf:v})}
   if(y===anoHoje()){const f=[];
     for(const[k,n]of[['bradesco','Bradesco'],['nubank','Nubank'],['inter','Inter']]){const v=S.saldos?.[k];if(v>0)f.push({id:'cc-'+k,auto:'cc',cod:'06-01',disc:'Conta no '+n,cnpj:'',va:null,vf:v})}
