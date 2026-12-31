@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.140';
+const VERSAO='1.141';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -2808,17 +2808,23 @@ function telaConfig(){
   $('#nc').onclick=novo('Nome da conta',n=>S.cfg.contas.push({id:slug(n)+'-'+uid().slice(-3),nome:n}));
   $('#nk').onclick=novo('Nome da categoria',n=>S.cfg.categorias.push({nome:n,palavras:''}));
   $('#imp').onchange=e=>importar(e.target.files[0]);
-  $('#exp').onclick=()=>baixar('backup-gastos.json',JSON.stringify({versao:1,saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,apos:S.apos,...S.cfg,lanc:S.lanc}));
+  $('#exp').onclick=()=>baixar('backup-gastos-'+new Date().toLocaleDateString('sv-SE')+'.json',JSON.stringify({versao:1,geradoEm:new Date().toISOString(),saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,apos:S.apos,...S.cfg,lanc:S.lanc}));
   $('#csv').onclick=()=>baixar('gastos-2027.csv','\ufeffMês;Dia;Descrição;Categoria;Subcategoria;Meio;Conta;Parcela;Valor;Pago\n'+S.lanc.map(x=>[MES[x.mes-1]+'/'+anoDe(x),x.dia,x.desc,x.cat,x.sub,meio(x.meio)?.nome,nomeConta(x.conta),x.parcela,String(valorDe(x)).replace('.',','),x.pago?'sim':'não'].map(v=>{let s=String(v??'');if(/^[=+@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`}).join(';')).join('\n'));
   $('#sair').onclick=()=>db.sair();
 }
 function baixar(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
 async function importar(f){
   if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='minimas')return aplicarMinimas(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
-  if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos e ajustes pelos do arquivo?'))return;
-  const ids=new Set(d.lanc.map(x=>x.id));
-  await gravar([...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...d.lanc.map(x=>['set','lanc/'+x.id,x]),['set','meta/saldos',d.saldos],...(d.inv?[['set','meta/invest',d.inv]]:[]),...(d.apos?[['set','meta/aposent',d.apos]]:[]),...(d.sal?[['set','meta/salario',d.sal]]:[]),...(d.rac?[['set','meta/racional',d.rac]]:[]),...(d.pat?[['set','meta/patrimonio',d.pat]]:[]),...(d.fgts?[['set','meta/fgts',d.fgts]]:[]),...(d.viagem?[['set','meta/viagem',d.viagem]]:[]),...(d.irpf?[['set','meta/irpf',d.irpf]]:[]),['set','meta/config',{contas:d.contas,meios:d.meios,categorias:d.categorias,aprendido:d.aprendido||{},pessoas:d.pessoas||d.config?.pessoas||[]}]]);
-  avisar(d.lanc.length+' lançamentos importados.');
+  const de=d.geradoEm?' (backup de '+new Date(d.geradoEm).toLocaleDateString('pt-BR')+')':'';
+  if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos, ajustes e demais dados pelos do arquivo'+de+'?'))return;
+  // no arquivo, tudo que não é uma das áreas abaixo é configuração (inclui Despesas Mínimas e o que já foi gerado)
+  const {versao,tipo,geradoEm,config,lanc,saldos,inv,sal,fgts,viagem,irpf,testamento,rac,pat,apos,...cfg}=d;
+  cfg.aprendido=cfg.aprendido||{}; cfg.pessoas=cfg.pessoas||config?.pessoas||[];
+  const areas=[['saldos',saldos],['invest',inv],['aposent',apos],['salario',sal],['racional',rac],['patrimonio',pat],['fgts',fgts],['viagem',viagem],['irpf',irpf],['testamento',testamento]].filter(([,v])=>v);
+  const ids=new Set(lanc.map(x=>x.id));
+  if(testamento)S.test=testamento; if(apos)S.apos=apos;
+  await gravar([['set','meta/config',cfg],...areas.map(([k,v])=>['set','meta/'+k,v]),...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...lanc.map(x=>['set','lanc/'+x.id,x])]);
+  avisar(lanc.length+' lançamentos importados.');
 }
 
 async function excluir(x){
