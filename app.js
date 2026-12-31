@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.142';
+const VERSAO='1.143';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -100,21 +100,27 @@ const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Presta
 const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
-const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
+const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;if(m[2]==='fechar')return view==='fechar'&&fecharDe===+m[1];return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
 const botaoMenu=(k,n,sub)=>`<button data-v="${k}" class="${sub?'sub':''} ${menuAtivo(k)?'on':''}">${n}</button>`;
 function htmlMenu(){
   const hoje=new Date().getFullYear(), com=[...new Set([2027,...anosDados()])].sort((a,b)=>a-b), ultimo=com[com.length-1];
   const grupo=y=>{const itens=Object.entries(PAGINAS).map(([k,n])=>[y+'-'+k,n]);
     // o último ano gera o seguinte; dá para refazer só um ano que ainda não começou
     if(y===ultimo)itens.push([y+'-gerar','⧉ Gerar '+(y+1)]); else if(y+1===ultimo&&ultimo>hoje)itens.push([y+'-gerar','↻ Refazer '+ultimo]);
+    itens.push([y+'-fechar',itemFechar(y)]);
     return `<div class="sec">Controle Gastos ${y}</div>${itens.map(([k,n])=>botaoMenu(k,n,true)).join('')}`};
   // o ano corrente fica no topo; os seguintes, lá embaixo
   const velhos=com.filter(y=>y<hoje), abertos=com.filter(y=>y>=hoje), atuais=abertos.slice(0,1), proximos=abertos.slice(1);
+  const pend=anosPendentes();
+  const topo=pend.length?`<div class="sec">Pendente</div>${pend.map(y=>botaoMenu(y+'-fechar',`⚠ Fechar ano ${y}`,true)).join('')}`:'';
+  // 2026 não tem planilha no portal: só o fechamento, guardado com os anos anteriores depois de feito
+  const g2026=pend.includes(2026)?'':`<div class="sec">Controle Gastos 2026</div>${botaoMenu('2026-fechar',itemFechar(2026),true)}`;
   const geral=l=>l.map(([g,itens])=>`${g?`<div class="sec">${g}</div>`:'<hr>'}${itens.map(([k,n])=>botaoMenu(k,n,!!g)).join('')}`).join('');
-  return atuais.map(grupo).join('')+(velhos.length?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${velhos.map(grupo).join('')}</details>`:'')
+  const antigos=(2026<hoje?g2026:'')+velhos.map(grupo).join('');
+  return topo+(2026<hoje?'':g2026)+atuais.map(grupo).join('')+(antigos?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${antigos}</details>`:'')
     +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
-const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',config:'Ajustes'})[v];
+const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',fechar:'Fechar ano '+fecharDe,config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
 let posicionou=false;
 function mesesTopo(){
@@ -198,6 +204,7 @@ async function alternarEq(){
 // "2028-plan", "2028-gerar"... abrem a página no ano do grupo
 function abrirAno(y,k){
   if(k==='gerar'){if(gerDe!==y){gerDe=y;gerEd={}}}
+  else if(k==='fechar'){if(fecharDe!==y){fecharDe=y;fechRasc={}}}
   else{anoSel=y; if(k==='plan'&&anoP!==y){anoP=y;posPlan=[0,0];const w=$('.planw');if(w)w.remove()}}
   view=k;menu(false);render();
 }
@@ -215,6 +222,12 @@ function avisoAno(){
   b.hidden=!y||y===atual; if(b.hidden)return;
   b.textContent=`⚠ Você está em ${y} · voltar a ${atual}`; b.onclick=()=>abrirAno(atual,v);
 }
+function montaMenu(){
+  $('#menu').innerHTML=`<div class="marca">Meu <em>controle</em></div>`+htmlMenu();
+  const det=$('#menu .antigos'); if(det)det.ontoggle=()=>antigosAbertos=det.open;
+  $('#menu').insertAdjacentHTML('beforeend',`<div class="sec">Tema</div><div class="temas">${TEMAS.map(([k,n,c])=>`<button data-tema-op="${k}" class="${tema===k?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
+  $('#ham').classList.toggle('pend',anosPendentes().length>0);
+}
 function render(){
   if(!anoInicial&&S.lanc.length){anoInicial=true;anoP=anoPadrao()}
   if(view!=='plan')apagaDestaque();
@@ -222,12 +235,10 @@ function render(){
   const pw=$('.planw'); if(pw&&!pw.closest('.guardada'))posPlan=[pw.scrollLeft,pw.scrollTop];
   usarTela(view==='plan'?telaGuardada:telaGeral); if(view==='plan')telaGeral.innerHTML='';
   garantirReembolso(); garantirInter(); garantirOrdem(); garantir13(); limparRotulo13(); mover13(); subcategorias13(); garantirEspeciais(); sincFgts(); fotoPat();
-  $('#menu').innerHTML=`<div class="marca">Meu <em>controle</em></div>`+htmlMenu();
-  const det=$('#menu .antigos'); if(det)det.ontoggle=()=>antigosAbertos=det.open;
-  $('#menu').insertAdjacentHTML('beforeend',`<div class="sec">Tema</div><div class="temas">${TEMAS.map(([k,n,c])=>`<button data-tema-op="${k}" class="${tema===k?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
+  montaMenu();
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
@@ -1223,6 +1234,7 @@ function fecharMes(rascunho){
       if(r.s!==undefined){x.h[m]=r.s;n++} else if(fgtsAuto(x)){x.h[m]=saldoAuto(x,m,r.ap);n++} else if(mudou){x.h[m]=r2(r.ant+r.ap);n++} else {delete x.h[m];continue}
       if(r.ap||planejado(x,m))x.ap[m]=r.ap; else delete x.ap[m];
       if(!ehMulta(x))setMovs(x,m,r.movs);}
+    if(n)S.inv.salvos={...S.inv.salvos,[m]:hojeIso()};
     invAba=n?'pos':'mes';movAberto={};gravarInv();telaInvest();aviso(n+' saldo(s) salvos em '+rotMes(m))};
   $('#inovo').onclick=e=>{e.stopPropagation();editaAtivo()};
   conta();
@@ -1490,6 +1502,7 @@ function codDe(x){const n=x.nome.toUpperCase();
 function autoBens(y){
   const l=[], A=anoIr(y);
   if(A.declarado)return l;
+  if(A.fechado)return A.congelado||[];
   if(S.inv)for(const x of ativos()){if(x.inst==='FGTS')continue;const v=x.h?.[y+'-12']??0;if(!v)continue;
     l.push({id:x.id,auto:'inv',cod:codDe(x),disc:x.nome+' - '+x.inst,cnpj:'',va:null,vf:v})}
   if(y===anoHoje()){const f=[];
@@ -1537,7 +1550,7 @@ function telaIrpf(){
   const tot=k=>bens.reduce((t,b)=>t+(b[k]||0),0), falta=bens.filter(b=>b.va===null).length;
   const anos_=[...new Set([irAno,...Array.from({length:aFrente()-2024},(_,i)=>2025+i),...Object.keys(S.irpf.anos).map(Number)])].sort((a,b)=>a-b);
   main.innerHTML=`<div class="barra"><select id="irsel" aria-label="Ano-base">${anos_.map(y=>`<option value="${y}" ${y===irAno?'selected':''}>Ano-base ${y}</option>`).join('')}</select></div><div class="kpis">${kpi('Declaração',irAno+1,'ano-base '+irAno)}${kpi('Rendimentos tributáveis',inteiro(s.trib))}${kpi('Imposto retido',inteiro(s.irrf+s.ir13))}${kpi('Bens em 31/12',inteiro(tot('vf')),falta?falta+' sem valor de '+(irAno-1):'')}</div>
-  <div class="card"><div class="m">${I.declarado?'Importado da declaração que você entregou (arquivo da Receita).':'Rascunho para conferir. Na declaração, valem os informes da empresa, dos bancos e das corretoras. Aplicações entram pelo valor do informe, que pode diferir do saldo mostrado aqui.'}</div><button type="button" class="pri" id="ircop">Copiar relatório</button></div>
+  <div class="card"><div class="m">${I.declarado?'Importado da declaração que você entregou (arquivo da Receita).':'Rascunho para conferir. Na declaração, valem os informes da empresa, dos bancos e das corretoras. Aplicações entram pelo valor do informe, que pode diferir do saldo mostrado aqui.'}${I.fechado?` <b>Ano fechado em ${dataBr(I.fechado.em)}: a posição de 31/12 está guardada.</b>`:''}</div><button type="button" class="pri" id="ircop">Copiar relatório</button></div>
   <div class="card inv"><b>Rendimentos tributáveis de PJ</b><div class="m" data-fonte>${esc(I.fonte)} · CNPJ ${esc(I.cnpj)||'preencher'} ✎</div>${par('Rendimentos recebidos',s.trib)}${par('Contribuição previdenciária oficial',s.inss)}${par('Imposto retido na fonte',s.irrf)}${par('13º salário',s.d13)}${par('IRRF sobre 13º',s.ir13)}</div>
   ${ficha('excl','Tributação exclusiva')}${ficha('isen','Rendimentos isentos')}
   <div class="card inv"><b>Pagamentos efetuados</b>${I.pag.map(p=>item(`data-pg="${p.id}"`,p.nome,p.cod+' · '+COD_PAG[p.cod]+(p.cnpj?' · '+p.cnpj:' · sem CPF/CNPJ'),nf(p.valor))).join('')}<button type="button" id="npg">+ Pagamento</button></div>
@@ -1565,6 +1578,58 @@ function fichaIr(titulo,campos,salvar,excluir){
   dlg.querySelector('.pri').onclick=e=>{e.stopPropagation();const v={};for(const[k,,,t]of campos){const el=f.elements[k];v[k]=t==='?'?el.checked:t==='$'?(el.value?num(el.value):null):el.value}dlg.close();salvar(v);gravarIr();telaIrpf()};
   const del=dlg.querySelector('[data-del]'); if(del)del.onclick=e=>{e.stopPropagation();dlg.close();const antes=JSON.stringify(S.irpf);excluir();gravarIr();telaIrpf();aviso('Excluído',()=>{S.irpf=JSON.parse(antes);gravarIr();telaIrpf()})};
   if(!dlg.open)dlg.showModal(); dlg.scrollTop=0;
+}
+// ---------- fechar ano ----------
+let fecharDe=2026, fechRasc={};
+const hojeIso=()=>new Date().toLocaleDateString('sv-SE');
+const dataBr=d=>d.split('-').reverse().join('/');
+const fechadoEm=y=>S.irpf?.anos?.[y]?.fechado?.em;
+// pendente a partir de 31/12, enquanto não for fechado
+const anosPendentes=()=>S.irpf?[...new Set([2026,2027,...anosDados()])].sort((a,b)=>a-b).filter(y=>hojeIso()>=y+'-12-31'&&!fechadoEm(y)):[];
+const itemFechar=y=>`${fechadoEm(y)?'✓':hojeIso()>=y+'-12-31'?'⚠':'🔒'} Fechar ano ${y}`;
+function telaFechar(){
+  if(!S.irpf||!S.inv){main.innerHTML='<div class="card">Carregando os dados…</div>';return}
+  const y=fecharDe, A=anoIr(y), dez=y+'-12', f=A.fechado, salvo=S.inv.salvos?.[dez], okInv=!!salvo&&salvo>=y+'-12-31';
+  const total=r2(ativos().filter(x=>x.inst!=='FGTS').reduce((t,x)=>t+(x.h?.[dez]||0),0));
+  const ms=(S.sal?.meses||[]).filter(m=>m.ym.startsWith(y+'-')), okSal=ms.some(m=>m.ym===dez)&&ms.some(m=>m.ym===y+'-13');
+  const sm=c=>r2(ms.filter(m=>!m.ym.endsWith('-13')).reduce((t,m)=>t+(m.v[c]||0),0));
+  const moedas=(S.viagem?.moedas||[]), usadas=[...new Set(moedas.map(m=>m.moeda))];
+  // o que já foi informado, senão o retrato tirado no próprio ano, senão o que o portal tem hoje
+  const conta=c=>f?.contas?.[c.id]??A.foto?.find(b=>b.id==='cc-'+c.id)?.vf??S.saldos[c.id]??0;
+  const moeda=m=>f?.moedas?.[m.id]??m.saldo??0, cot=k=>f?.cot?.[k]??S.viagem.cot[k];
+  const val=(k,v)=>fechRasc[k]??v;
+  const passo=(ok,titulo,texto,botao)=>`<div class="card"><b>${ok?'✓':'⚠'} ${titulo}</b><div class="m">${texto}</div>${botao}</div>`;
+  main.innerHTML=`<div class="card"><b>${f?'✓ Ano '+y+' fechado em '+dataBr(f.em):'Ano '+y+' ainda não fechado'}</b><div class="m">Fechar guarda a posição de 31/12/${y} para o IRPF. ${f?'Se algo mudou, confira abaixo e feche de novo.':'Confira os passos e toque em Fechar no fim.'}</div></div>
+  ${passo(okInv,'1. Investimentos de dezembro',okInv?`Dez/${String(y).slice(2)} salvo em ${dataBr(salvo)}. Total ${nf(total)}.`:`Falta salvar Dez/${String(y).slice(2)} em Fechar mês com os saldos de 31/12. Hoje há ${nf(total)}.`,'<button type="button" id="fainv" style="margin-top:8px">Abrir Fechar mês</button>')}
+  ${passo(okSal,'2. Salário e 13º',okSal?`Rendimentos ${nf(r2(sm('B')+sm('E')+sm('G')+sm('H')))} · IR retido ${nf(-sm('J'))}. Confira com o holerite.`:`Falta dezembro ou o 13º de ${y} em Salário.`,'<button type="button" id="fasal" style="margin-top:8px">Abrir Salário</button>')}
+  <div class="card"><b>3. Saldos em 31/12/${y}</b><div class="m">Confira no extrato e corrija o que for preciso. Não muda os saldos da planilha.</div>
+    ${S.cfg.contas.map(c=>`<label>${esc(c.nome)} (R$)</label><input data-din inputmode="numeric" data-fk="c:${esc(c.id)}" value="${val('c:'+c.id,nf(conta(c)))}">`).join('')}
+    ${moedas.map(m=>`<label>${esc(m.nome)} (${SIM[m.moeda]||m.moeda})</label><input data-din inputmode="numeric" data-fk="m:${esc(m.id)}" value="${val('m:'+m.id,nf(moeda(m)))}">`).join('')}
+    ${usadas.map(k=>`<label>Cotação ${SIM[k]||k} em 31/12/${y} (R$)</label><input inputmode="decimal" data-fk="k:${k}" value="${val('k:'+k,String(cot(k)).replace('.',','))}">`).join('')}</div>
+  <button type="button" class="pri" id="fafecha" style="width:100%">${f?'Fechar de novo':'Fechar ano '+y}</button>
+  <button type="button" id="fairpf" style="width:100%;margin-top:8px">Ver IRPF ${y}</button>`;
+  main.querySelectorAll('[data-fk]').forEach(e=>e.oninput=()=>fechRasc[e.dataset.fk]=e.value);
+  const liga=(id,fn)=>{$(id).onclick=e=>{e.stopPropagation();fn()}};
+  liga('#fainv',()=>{invAba='mes';invMes=dez;abrirPagina('invest')});
+  liga('#fasal',()=>abrirPagina('salario'));
+  liga('#fairpf',()=>{irAno=y;abrirPagina('irpf')});
+  liga('#fafecha',async()=>{
+    const lido=k=>num(main.querySelector(`[data-fk="${k}"]`).value), contas={}, qtd={}, cots={};
+    for(const c of S.cfg.contas)contas[c.id]=r2(lido('c:'+c.id)||0);
+    for(const m of moedas)qtd[m.id]=r2(lido('m:'+m.id)||0);
+    for(const k of usadas){const v=lido('k:'+k);if(!(v>0))return avisar('Informe a cotação de 31/12.');cots[k]=v}
+    const falta=[!okInv&&'salvar os investimentos de dezembro',!okSal&&'o salário de dezembro e o 13º'].filter(Boolean);
+    const aviso_=falta.length?`\n\nAtenção: ainda falta ${falta.join(' e ')}.`:'';
+    if(!await confirmar(f?`O ano ${y} já foi fechado em ${dataBr(f.em)}. Fechar de novo e substituir a posição guardada?${aviso_}`:`Fechar o ano ${y}?${aviso_}`))return;
+    const antes=JSON.stringify(S.irpf), bens=[];
+    for(const x of ativos()){if(x.inst==='FGTS')continue;const v=x.h?.[dez]||0;if(v)bens.push({id:x.id,auto:'inv',cod:codDe(x),disc:x.nome+' - '+x.inst,cnpj:'',va:null,vf:v})}
+    for(const c of S.cfg.contas)if(contas[c.id]>0)bens.push({id:'cc-'+c.id,auto:'cc',cod:'06-01',disc:'Conta no '+c.nome,cnpj:'',va:null,vf:contas[c.id]});
+    for(const m of moedas)if(qtd[m.id])bens.push({id:'fx-'+m.id,auto:'fx',cod:/cash/i.test(m.nome)?'06-11':'06-01',disc:m.nome+': '+SIM[m.moeda]+' '+nf(qtd[m.id]),cnpj:'',va:null,vf:r2(qtd[m.id]*cots[m.moeda])});
+    A.fechado={em:hojeIso(),contas,moedas:qtd,cot:cots}; A.congelado=bens; fechRasc={}; gravarIr();
+    // o Patrimônio de dezembro passa a usar os mesmos saldos
+    const h=S.pat?.hist?.[dez]; if(h){S.pat.hist={...S.pat.hist,[dez]:{...h,contas:r2(soma(contas)),moedas:r2(bens.filter(b=>b.auto==='fx').reduce((t,b)=>t+b.vf,0))}};gravarPat()}
+    render(); aviso('Ano '+y+' fechado',()=>{S.irpf=JSON.parse(antes);gravarIr();render()});
+  });
 }
 // ---------- patrimônio ----------
 // os valores ficam no banco (meta/patrimonio), nunca no código
@@ -3149,7 +3214,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/salario'),d=>{S.sal=d.data();atualizaAp();if(view==='salario'&&!dlg.open)telaSalario()},erro),
         F.onSnapshot(ref('meta/patrimonio'),{includeMetadataChanges:true},d=>{S.pat=d.data()||{};atualizaAp();S.patOk||=!d.metadata.fromCache;if(view==='pat'&&!dlg.open&&!d.metadata.hasPendingWrites&&!main.contains(document.activeElement?.closest?.('input')))telaPat()},erro),
         F.onSnapshot(ref('meta/racional'),d=>{S.rac=d.data();atualizaAp();if(view==='racional'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaRac()},erro),
-        F.onSnapshot(ref('meta/irpf'),d=>{S.irpf=d.data();if(view==='irpf'&&!dlg.open)telaIrpf()},erro),
+        F.onSnapshot(ref('meta/irpf'),d=>{S.irpf=d.data();if($('#menu').childElementCount)montaMenu();if(view==='irpf'&&!dlg.open)telaIrpf()},erro),
         F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
         F.onSnapshot(ref('meta/aposent'),d=>{if(d.metadata.hasPendingWrites)return;S.apos=d.data();atualizaAp()},erro),
         F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
