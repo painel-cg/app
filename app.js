@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.139';
+const VERSAO='1.140';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -26,16 +26,28 @@ let S={cfg:{contas:[{id:'bradesco',nome:'Bradesco'},{id:'nubank',nome:'Nubank'},
 let db, view='plan', mes=new Date().getFullYear()==2027?new Date().getMonth()+1:1, filtro='';
 
 // ---------- avisos na própria página ----------
-function perguntar(msg,{campo,cancela}={}){
+function perguntar(msg,{campo,cancela,din}={}){
   return new Promise(res=>{const d=document.createElement('dialog');
-    d.innerHTML=`<p></p>${campo!==undefined?'<input>':''}<p><button class="pri" data-ok>OK</button> ${cancela||campo!==undefined?'<button data-no>Cancelar</button>':''}</p>`;
-    d.querySelector('p').textContent=msg;document.body.append(d);const i=d.querySelector('input');if(i)i.value=campo;
+    d.innerHTML=`<p></p>${campo===undefined?'':din?comSinal('<input data-din inputmode="numeric">'):'<input>'}<p><button class="pri" data-ok>OK</button> ${cancela||campo!==undefined?'<button data-no>Cancelar</button>':''}</p>`;
+    d.querySelector('p').textContent=msg;document.body.append(d);ligaSinal(d);const i=d.querySelector('input');if(i)i.value=campo;
     const fim=v=>{d.close();d.remove();res(v)};
     d.querySelector('[data-ok]').onclick=e=>{e.stopPropagation();fim(i?i.value:true)};
     const no=d.querySelector('[data-no]');if(no)no.onclick=e=>{e.stopPropagation();fim(i?null:false)};
     d.oncancel=()=>fim(i?null:false);d.showModal();});
 }
-const avisar=m=>{perguntar(m)}, confirmar=m=>perguntar(m,{cancela:true}), pedir=(m,v='')=>perguntar(m,{campo:v});
+const avisar=m=>{perguntar(m)}, confirmar=m=>perguntar(m,{cancela:true}), pedir=(m,v='')=>perguntar(m,{campo:v}), pedirValor=(m,v=0)=>perguntar(m,{campo:nf(v),din:true});
+
+// campos em reais: formatam enquanto se digita (os centavos entram pela direita)
+const mascaraS=v=>(/^\s*-/.test(v)?'-':'')+mascara(v.replace(/\D/g,'').slice(0,11));
+const ehDin=e=>e.target.matches?.('input[data-din]');
+document.addEventListener('input',e=>{if(ehDin(e))e.target.value=mascaraS(e.target.value)},true);
+document.addEventListener('focusin',e=>{if(!ehDin(e))return;const i=e.target;i._ini=i.value;setTimeout(()=>{if(document.activeElement===i)i.select()},0)},true);
+document.addEventListener('click',e=>{if(ehDin(e))e.target.select()},true);
+document.addEventListener('change',e=>{if(ehDin(e))e.target._ini=e.target.value},true);
+document.addEventListener('focusout',e=>{const i=e.target;if(ehDin(e)&&i._ini!==undefined&&i.value!==i._ini){i._ini=i.value;i.dispatchEvent(new Event('change',{bubbles:true}))}},true);
+// o teclado do celular não tem "menos": botão ± para saldo negativo
+const comSinal=campo=>`<div class="comsinal">${campo}<button type="button" data-sinal aria-label="Trocar o sinal">±</button></div>`;
+function ligaSinal(d){d.querySelectorAll('[data-sinal]').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=b.previousElementSibling,v=i.value;i.value=v.startsWith('-')?v.slice(1):'-'+(v||'0,00')})}
 
 // ---------- cálculo ----------
 const meio=id=>S.cfg.meios.find(m=>m.id===id);
@@ -530,8 +542,8 @@ function corpoMes(m,f){
 const mesVigente=(a=anoP)=>{const h=new Date();return h.getFullYear()<a?0:h.getFullYear()>a?13:h.getMonth()+1};
 function ajustarSaldos(){
   const d=document.createElement('dialog');
-  d.innerHTML=`<div class="topo"><h2>Ajustar saldos</h2></div><div class="m">Informe quanto há hoje em cada conta.</div>${S.cfg.contas.map(c=>`<label>${esc(c.nome)}</label><input inputmode="decimal" data-c="${esc(c.id)}" value="${nf(S.saldos[c.id]||0)}">`).join('')}<div class="acoes"><button type="button" class="pri">Salvar</button><button type="button" data-no>Cancelar</button></div>`;
-  document.body.append(d); const fecha=()=>{d.close();d.remove()};
+  d.innerHTML=`<div class="topo"><h2>Ajustar saldos</h2></div><div class="m">Informe quanto há hoje em cada conta.</div>${S.cfg.contas.map(c=>`<label>${esc(c.nome)}</label>`+comSinal(`<input data-din inputmode="numeric" data-c="${esc(c.id)}" value="${nf(S.saldos[c.id]||0)}">`)).join('')}<div class="acoes"><button type="button" class="pri">Salvar</button><button type="button" data-no>Cancelar</button></div>`;
+  document.body.append(d); const fecha=()=>{d.close();d.remove()}; ligaSinal(d);
   d.querySelector('[data-no]').onclick=e=>{e.stopPropagation();fecha()}; d.oncancel=()=>d.remove();
   d.querySelector('.pri').onclick=e=>{e.stopPropagation();const novo={...S.saldos};
     for(const i of d.querySelectorAll('[data-c]')){const v=num(i.value);if(!isFinite(v))return avisar('Valor inválido em uma das contas.');novo[i.dataset.c]=r2(v)}
@@ -1342,13 +1354,13 @@ const acordoSal=(R,b)=>r2(b+Math.min(b,R.acordo.teto)*R.acordo.p1/100+Math.max(0
 function telaRac(){
   const R=racional(), pctBR=v=>String(v).replace('.',',');
   const cols=[calcSal(R,R.bruto),...R.cen.map(p=>calcSal(R,r2(R.bruto*(1+p/100)))),calcSal(R,acordoSal(R,R.bruto))], at=cols[0];
-  const inp=(k,v,cls='')=>`<input class="${cls}" data-k="${k}" inputmode="decimal" value="${v}" aria-label="${k}">`;
+  const inp=(k,v,cls='',din='inputmode="decimal"')=>`<input class="${cls}" data-k="${k}" ${din} value="${v}" aria-label="${k}">`, inpR=(k,v,cls='')=>inp(k,v,cls,'data-din inputmode="numeric"');
   const val=v=>`<td class="${v<-.004?'neg':''}">${Math.abs(v)<.004?'—':nf(v)}</td>`;
   const lin=(nome,f,cls='')=>`<tr class="${cls}"><th>${nome}</th>${cols.map(f).join('')}</tr>`;
-  const fixo=(nome,k)=>lin(nome,(c,i)=>i?val(R[k]):`<td>${inp(k,nf(R[k]))}</td>`);
+  const fixo=(nome,k)=>lin(nome,(c,i)=>i?val(R[k]):`<td>${inpR(k,nf(R[k]))}</td>`);
   const quadro=`<div class="card sal-rac"><b>Racional do salário</b><div class="m">Os campos com borda são editáveis. INSS e demais descontos valem para todos os cenários.</div><div class="matriz calc"><table>
   <tr><th></th><th>Atual</th>${R.cen.map((p,i)=>`<th><span>+${inp('cen.'+i,pctBR(p),'pct')}%</span></th>`).join('')}<th>Acordo</th></tr>
-  ${lin('Salário bruto',(c,i)=>i?`<td>${nf(c.bruto)}</td>`:`<td>${inp('bruto',nf(R.bruto))}</td>`,'forte')}
+  ${lin('Salário bruto',(c,i)=>i?`<td>${nf(c.bruto)}</td>`:`<td>${inpR('bruto',nf(R.bruto))}</td>`,'forte')}
   ${fixo('INSS','inss')}${lin('IRRF',c=>val(c.irrf))}${fixo('Seguro','seguro')}${fixo('Refeição','refeicao')}${fixo('OESPREV','oesprev')}${fixo('Seguro saúde','saude')}
   ${lin(`Adiantamento (${pctBR(R.adto)}%)`,c=>val(c.adto))}
   ${lin('Saldo no fim do mês',c=>val(c.saldo),'sub_')}
@@ -1358,7 +1370,7 @@ function telaRac(){
   ${lin('FGTS do mês',c=>val(c.fgts))}
   ${lin('Líquido em 12 meses',c=>val(r2(c.liq*12)))}
   </table></div>
-  <div class="parametros"><label>Adiantamento %${inp('adto',pctBR(R.adto))}</label><label>FGTS % do bruto${inp('fgts',pctBR(R.fgts))}</label><label>Acordo: até R$${inp('acordo.teto',nf(R.acordo.teto))}</label><label>reajuste %${inp('acordo.p1',pctBR(R.acordo.p1))}</label><label>acima disso %${inp('acordo.p2',pctBR(R.acordo.p2))}</label></div></div>`;
+  <div class="parametros"><label>Adiantamento %${inp('adto',pctBR(R.adto))}</label><label>FGTS % do bruto${inp('fgts',pctBR(R.fgts))}</label><label>Acordo: até R$${inpR('acordo.teto',nf(R.acordo.teto))}</label><label>reajuste %${inp('acordo.p1',pctBR(R.acordo.p1))}</label><label>acima disso %${inp('acordo.p2',pctBR(R.acordo.p2))}</label></div></div>`;
   const F=R.fer, parte=(v,d)=>r2(v*d/(F.total||30)), dt=(F.total||30)-F.dias;
   const fl=(n,l,b,cls='')=>`<tr class="${cls}"><th>${n}</th><td>${l===null?'—':nf(l)}</td><td>${b===null?'—':nf(b)}</td></tr>`;
   const vl=parte(at.liq,F.dias), vb=parte(R.bruto,F.dias), tl=r2(at.liq-vl), tb=r2(R.bruto-vb), ad=r2(tb*F.adto/100);
@@ -1370,7 +1382,7 @@ function telaRac(){
   let de=0;
   const ir=`<div class="card"><b>Tabela do IR mensal</b><div class="m">Base atual ${brl(at.base)} · alíquota ${pctBR(at.faixa.al)}% · IRRF ${brl(-at.irrf)} · efetiva ${at.bruto?pctBR(r2(-at.irrf/at.bruto*100)):0}% do bruto</div>
   <div class="matriz calc"><table><tr><th>Base de cálculo</th><th>Alíquota %</th><th>Deduzir</th></tr>
-  ${R.ir.faixas.map((f,i)=>{const r=f.ate?(i?`${nf(de+.01)} a `:'Até ')+inp(`ir.faixas.${i}.ate`,nf(f.ate)):`Acima de ${nf(de)}`;de=f.ate||de;return`<tr class="${f===at.faixa?'atual':''}"><th>${r}</th><td>${inp(`ir.faixas.${i}.al`,pctBR(f.al),'pct')}</td><td>${inp(`ir.faixas.${i}.ded`,nf(f.ded))}</td></tr>`}).join('')}
+  ${R.ir.faixas.map((f,i)=>{const r=f.ate?(i?`${nf(de+.01)} a `:'Até ')+inpR(`ir.faixas.${i}.ate`,nf(f.ate)):`Acima de ${nf(de)}`;de=f.ate||de;return`<tr class="${f===at.faixa?'atual':''}"><th>${r}</th><td>${inp(`ir.faixas.${i}.al`,pctBR(f.al),'pct')}</td><td>${inpR(`ir.faixas.${i}.ded`,nf(f.ded))}</td></tr>`}).join('')}
   </table></div><div class="m">Redução de 2026: até R$ 5.000 de rendimento o imposto cai até R$ 312,89; de R$ 5.000,01 a R$ 7.350 a redução diminui (978,62 − 0,133145 × rendimento); acima disso não há redução.</div>
   <p><button type="button" id="irpad">Restaurar tabela de 2026</button></p></div>`;
   main.innerHTML=`<div class="kpis">${kpi('Salário bruto',inteiro(at.bruto))}${kpi('Líquido no mês',inteiro(at.liq),'adiantamento + saldo','pos')}${kpi('IRRF',inteiro(-at.irrf),'','neg')}${kpi('Adiantamento',inteiro(-at.adto))}${kpi('FGTS',inteiro(at.fgts))}</div>
@@ -1400,12 +1412,12 @@ function telaViagem(){
     if(!travado)ac=r2(ac+g-d); return{n,m,g,d,prev,travado,mudou,ac:travado?null:ac}});
   const tot=f=>meses.reduce((s,m)=>s+f(m),0), tg=tot(m=>m.g), tr=tot(m=>m.d), neg=meses.find(m=>m.ac<0);
   const pill=m=>`<div class="moe ${m.moeda}"><button type="button" data-moe="${m.id}" title="Entrada, gasto e histórico">${esc(m.nome)} <i>⋯</i></button>
-    <label><span>${SIM[m.moeda]}</span><input data-saldo="${m.id}" inputmode="decimal" value="${nf(m.saldo)}" aria-label="Saldo de ${esc(m.nome)}"></label><small>${brl(emBrl(m))}</small></div>`;
+    <label><span>${SIM[m.moeda]}</span><input data-saldo="${m.id}" data-din inputmode="numeric" value="${nf(m.saldo)}" aria-label="Saldo de ${esc(m.nome)}"></label><small>${brl(emBrl(m))}</small></div>`;
   main.innerHTML=`<div class="kpis">${kpi('Reserva de viagem',inteiro(emInv+emMoe),'investimentos + moedas')}${kpi('Em investimentos',inteiro(emInv),apl.length+' aplicações')}${kpi('Em moedas',inteiro(emMoe),'US$ '+nf(porMoe('USD'))+' · € '+nf(porMoe('EUR')))}${kpi('Fim de 2027',inteiro(ac),'aportes '+inteiro(tg)+' · retiradas '+inteiro(tr),ac<0?'neg':'pos')}</div>
   <div class="card"><b>Saldo em moedas</b><div class="m">Edite o valor direto no quadro. Em ⋯ você lança uma entrada ou gasto e vê o histórico.</div>${['USD','EUR'].map(c=>`<h4>${c==='USD'?'Dólar':'Euro'} · ${SIM[c]} ${nf(porMoe(c))}</h4><div class="moedas">${V.moedas.filter(m=>m.moeda===c).map(pill).join('')}</div>`).join('')}
   <form id="fc" class="cot" autocomplete="off"><label>Cotação US$<input name="USD" inputmode="decimal" value="${nf(V.cot.USD)}"></label><label>Cotação €<input name="EUR" inputmode="decimal" value="${nf(V.cot.EUR)}"></label></form><button type="button" class="pri" id="vcot">Atualizar cotações</button><div class="m">${V.cotData?'Banco Central, venda: '+esc(V.cotData):'Cotações informadas na planilha ou por você.'}</div></div>
   <div class="card"><b>Investimentos reservados para viagem</b><div class="moedas">${apl.map(x=>`<button type="button" class="aplv" data-via="${x.id}"><span>${esc(x.nome)}</span><b>${inteiro(saldoEm(x,k))}</b><small>${esc(x.inst)} · ${emInv?Math.round(saldoEm(x,k)/emInv*100):0}%</small></button>`).join('')||'<div class="m">Nenhum marcado.</div>'}</div><button type="button" id="vesc">Escolher aplicações</button></div>
-  <div class="card"><b>Plano de 2027</b>${neg?`<div class="m neg">⚠ A reserva fica negativa em ${neg.n}.</div>`:''}<table class="ev plano"><tr><th>Mês</th><th>Aporte</th><th>Retirada</th><th>Reserva</th></tr>${meses.map(m=>`<tr class="${m.travado?'travado':''}"><td>${m.n.slice(0,3)}${m.travado?' 🔒':''}</td><td class="pos">${m.g?nf(m.g):'—'}</td><td>${m.travado?(m.d?nf(m.d):'—'):`<input data-ret="${m.m}" class="${m.mudou?'mudou':''}" inputmode="decimal" value="${nf(m.d)}" aria-label="Retirada de ${m.n}" title="${m.mudou?'Previsto na planilha: '+nf(m.prev):'Previsto na planilha'}">`}</td><td class="${m.ac<0?'neg':''}"><b>${m.ac===null?'—':inteiro(m.ac)}</b></td></tr>`).join('')}<tr class="tot"><td>Ano</td><td class="pos">${nf(tg)}</td><td>${nf(tr)}</td><td><b>${inteiro(ac)}</b></td></tr></table>
+  <div class="card"><b>Plano de 2027</b>${neg?`<div class="m neg">⚠ A reserva fica negativa em ${neg.n}.</div>`:''}<table class="ev plano"><tr><th>Mês</th><th>Aporte</th><th>Retirada</th><th>Reserva</th></tr>${meses.map(m=>`<tr class="${m.travado?'travado':''}"><td>${m.n.slice(0,3)}${m.travado?' 🔒':''}</td><td class="pos">${m.g?nf(m.g):'—'}</td><td>${m.travado?(m.d?nf(m.d):'—'):`<input data-ret="${m.m}" class="${m.mudou?'mudou':''}" data-din inputmode="numeric" value="${nf(m.d)}" aria-label="Retirada de ${m.n}" title="${m.mudou?'Previsto na planilha: '+nf(m.prev):'Previsto na planilha'}">`}</td><td class="${m.ac<0?'neg':''}"><b>${m.ac===null?'—':inteiro(m.ac)}</b></td></tr>`).join('')}<tr class="tot"><td>Ano</td><td class="pos">${nf(tg)}</td><td>${nf(tr)}</td><td><b>${inteiro(ac)}</b></td></tr></table>
   <div class="m">Aporte: linhas Poup VIAGEM da planilha. Retirada: gastos da categoria Viagens, que você pode alterar (campo apagado volta ao previsto). Quando o mês vira, ele trava no que está na planilha. A reserva parte do saldo de hoje e não soma rendimento.</div></div>`;
   const lido=e=>{const t=e.value.trim().replace(/[R$US€\s]/g,''), n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);return t!==''&&Number.isFinite(n)&&n>=0?r2(n):null};
   const redesenha=(grava=false)=>setTimeout(()=>{const el=document.activeElement, chave=el?.dataset?.ret?`[data-ret="${el.dataset.ret}"]`:el?.dataset?.saldo?`[data-saldo="${el.dataset.saldo}"]`:'';if(grava)gravarViagem();telaViagem();if(chave)main.querySelector(chave)?.focus()},0);
@@ -1567,7 +1579,7 @@ function bemDoIr(cod){
 const mercado=k=>S.pat?.[k]??bemDoIr(BEM[k][0])??0;
 const moedasHoje=()=>S.viagem?r2(S.viagem.moedas.reduce((s,m)=>s+m.saldo*S.viagem.cot[m.moeda],0)):0;
 const lerValor=t=>{t=String(t).trim().replace(/[R$\s]/g,'');const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t.replace(/\.(?=\d{3}(\D|$))/g,''));return t!==''&&Number.isFinite(n)&&n>=0?r2(n):null};
-const campoMercado=(k,rotulo)=>`<label class="merc"><span>${rotulo}</span><i>R$</i><input data-merc="${k}" inputmode="decimal" value="${mercado(k)?nf(mercado(k)):''}" placeholder="0,00"></label>`;
+const campoMercado=(k,rotulo)=>`<label class="merc"><span>${rotulo}</span><i>R$</i><input data-merc="${k}" data-din inputmode="numeric" value="${mercado(k)?nf(mercado(k)):''}" placeholder="0,00"></label>`;
 function ligaMercado(redesenhar){
   main.querySelectorAll('[data-merc]').forEach(e=>{e.onclick=x=>x.stopPropagation();e.onfocus=()=>e.select();
     e.onchange=()=>{const v=lerValor(e.value), k=e.dataset.merc; S.pat??={}; if(v===null)delete S.pat[k];else S.pat[k]=v; setTimeout(()=>{gravarPat();redesenhar()},0)}});
@@ -1664,7 +1676,7 @@ function desenhaPat(){
   <div class="card resc"><div class="barra"><b>Rescisão sem justa causa</b><div class="pills seg">${[[0,'Fora do total'],[1,'Somar no total']].map(([v,n])=>`<button data-sr="${v}" class="${comResc===!!v?'on':''}">${n}</button>`).join('')}</div></div>
   <label class="merc anos"><span>Admissão</span><input type="month" data-adm value="${admissao()}"><b>${rd.anos} anos de casa</b></label>
   ${[['Aviso prévio indenizado',rd.dias+' dias · sem IR e INSS',rd.aviso],['13º proporcional',rd.avos+'/12 · líquido estimado',rd.liq13],['FGTS sobre aviso e 13º','depósito de 8%',rd.dep],['Multa de 40% do FGTS','conta da multa em Investimentos, mais o novo depósito',rd.multa],['Seguro-desemprego',SEGURO.parcelas+' parcelas de '+brl(SEGURO.valor),rd.seguro]].map(([n,s,v])=>`<div class="lp"><span>${n}<small>${s}</small></span><b>${inteiro(v)}</b></div>`).join('')}
-  <label class="merc anos"><span>FGTS para fins rescisórios</span><input data-base inputmode="decimal" value="${contaMulta()?nf(r2(saldoEm(contaMulta(),ultimoFechado())/.4)):''}" placeholder="0,00"></label>
+  <label class="merc anos"><span>FGTS para fins rescisórios</span><input data-base data-din inputmode="numeric" value="${contaMulta()?nf(r2(saldoEm(contaMulta(),ultimoFechado())/.4)):''}" placeholder="0,00"></label>
   <div class="lp tot"><span><b>Total dos direitos</b></span><b>${inteiro(rd.total)}</b></div>
   <div class="m">Calculada mês a mês (coluna Rescisão abaixo): a multa cresce com os depósitos e o aviso ganha 3 dias a cada ano de casa. Base: salário bruto de ${brl(rd.bruto)} (Salário → Racional). Sem férias, consideradas em dia, e sem o salário do mês. No saque-aniversário o saldo do FGTS não é liberado na demissão: só a multa.</div></div>
   <div class="card"><div class="barra"><b>Evolução mês a mês</b><div class="pills seg">${[['total','Total'],['fin','Só financeiro']].map(([k,n])=>`<button data-pt="${k}" class="${patVer===k?'on':''}">${n}</button>`).join('')}</div></div>
@@ -1808,8 +1820,8 @@ function telaTestCfg(){
   const c=S.test, y=scrollY, pill=(at,on,txt)=>`<button type="button" ${at} class="${on?'on':''}">${txt}</button>`, regra=tregra(), rot=g=>g.map(x=>tgrupo(x).nome).join(' + ');
   const conjN=esc(tcurto(c.pessoas.find(p=>p.papel==='conjuge').id));
   const faixa=(r,i,sem,duas)=>{const g=Object.keys(r.pct), v=r[chave(sem)]||r.pct;return `${duas?`<div class="tsit">${sem?`Se ${conjN} faltar`:`Com ${conjN} viva`}</div>`:''}<input type="range" min="0" max="100" step="1" value="${v[g[0]]}" data-tr="${i}" data-sem="${sem?1:0}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${sem?1:0}-${x}">${v[x]}%</b></span>`).join('')}</div><div id="tlei-${i}-${sem?1:0}">${leiRegra(r,i,sem)}</div>`};
-  const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" inputmode="decimal" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
-    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" inputmode="decimal" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
+  const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" data-din inputmode="numeric" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
+    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" data-din inputmode="numeric" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
   main.innerHTML=`${irTest('testfim','Ver o texto final →')}<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
@@ -2559,7 +2571,7 @@ function ajustaExtras(f){const m=S.cfg.minimas||{}, a=anoMin(), x=JSON.parse(JSO
   x.add??=[];x.del??=[];x.mud??={};f(x);S.cfg.minimas={...m,aj:{...m.aj,[a]:x}};return gravar([['set','meta/config',S.cfg]])}
 function telaMinCfg(){
   const {l,extras,dentro}=minimas(), total=dentro.reduce((a,d)=>a+d.valor,0), y=scrollY;
-  const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" inputmode="decimal" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b><em data-minm="${k}">${nf(d.valor)}</em><small>por mês</small></b></div>`;
+  const campos=(d,k)=>`<div class="mnum"><label><small>Valor</small><input data-minv="${k}" data-din inputmode="numeric" value="${nf(d.val)}"></label><i>×</i><label class="mvz"><small>Vezes/ano</small><input data-minn="${k}" inputmode="numeric" value="${d.vz}"></label><b><em data-minm="${k}">${nf(d.valor)}</em><small>por mês</small></b></div>`;
   const linha=d=>`<div class="min ${d.on?'on':''}"><button type="button" class="mck" data-mink="${esc(d.k)}" aria-pressed="${d.on}" aria-label="Contar ${esc(d.nome)}">✓</button><span>${esc(d.nome)}<small data-nota="${esc(d.k)}">${notaMin(d)}</small></span>${campos(d,esc(d.k))}</div>`;
   const ano=anoMin(), seg=ano>ANO_MIN, avulso=d=>d.av;
   const bloco=x=>porCat(x).map(([c,it,t])=>`<div class="card"><div class="mcab"><b>${esc(c)}</b><span data-minc="${esc(c)}">${t?brl(t)+'/mês':''}</span></div>${it.map(linha).join('')}</div>`).join('');
@@ -2568,7 +2580,7 @@ function telaMinCfg(){
   ${cfgMin().importado||seg?'':'<div class="card"><b>Valores da aba Despesas Fixas</b><div class="m">Carregue o arquivo despesas-minimas.json.</div><input type="file" id="marq" accept=".json"></div>'}
   <div class="card"><b>Folga de segurança</b>${cfgMin().pct.map((p,i)=>`<label>Aumento ${i+1} (%)</label><input data-minp="${i}" inputmode="decimal" value="${String(p).replace('.',',')}">`).join('')}</div>
   ${bloco(l.filter(d=>!avulso(d)))}
-  <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span>${campos(e,'#'+e.extra)}</div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor de cada cobrança</label><input id="mval" inputmode="decimal" placeholder="0,00"><label>Vezes no ano</label><input id="mvz" inputmode="numeric" value="12"><button type="button" id="mad">+ Incluir</button></div>
+  <div class="card"><b>Outra despesa</b><div class="m">Algo que não está na planilha, como um plano descontado do salário.</div>${extras.map(e=>`<div class="min on"><button type="button" class="mck" data-minx="${e.extra}" aria-label="Remover ${esc(e.nome)}">✕</button><span>${esc(e.nome)}</span>${campos(e,'#'+e.extra)}</div>`).join('')}<label>Nome</label><input id="mnome"><label>Valor de cada cobrança</label><input id="mval" data-din inputmode="numeric" placeholder="0,00"><label>Vezes no ano</label><input id="mvz" inputmode="numeric" value="12"><button type="button" id="mad">+ Incluir</button></div>
  <button type="button" id="mzera">↺ Voltar os valores de ${ano} ${seg?'ao reajuste':'aos da planilha'}</button>
   <details class="card" id="mavu" ${minAvulsos?'open':''}><summary><b>Gastos esporádicos fora da lista (${l.filter(avulso).length})</b></summary>${l.filter(avulso).sort((a,b)=>b.auto-a.auto).map(linha).join('')}</details>`;
   scrollTo(0,y); ligaMin(telaMinCfg);
@@ -3111,7 +3123,7 @@ document.addEventListener('click',async e=>{
   else if(d.tq){const[m,q]=d.tq.split('-');formulario(null,'transf',{mes:+m,q:+q})}
   else if(d.p)alternarPago(S.lanc.find(x=>x.id===d.p))
   else if(d.e)formulario(S.lanc.find(x=>x.id===d.e))
-  else if(d.s){const v=num(await pedir('Saldo atual de '+nomeConta(d.s),String(r2(S.saldos[d.s]||0)).replace('.',','))??'');if(isFinite(v))gravar([['set','meta/saldos',{...S.saldos,[d.s]:v}]])}
+  else if(d.s){const v=r2(num(await pedirValor('Saldo atual de '+nomeConta(d.s),r2(S.saldos[d.s]||0))??''));if(isFinite(v))gravar([['set','meta/saldos',{...S.saldos,[d.s]:v}]])}
   else if(t.id==='add')formulario(null)});
 
 // ---------- Firebase ----------
