@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.144';
+const VERSAO='1.145';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -242,7 +242,7 @@ function render(){
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
-  const chave=view==='plan'?[anoP,filtro,[...catsF].join(),modoPg,nGravou,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
+  const chave=view==='plan'?[anoP,filtro,[...catsF].join(),[...tiposF].join(),modoPg,nGravou,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
   if(chave&&chavePlan&&chave.every((v,i)=>v===chavePlan[i])&&main.querySelector('.planw')){const w=$('.planw');w.scrollLeft=posPlan[0];w.scrollTop=posPlan[1]}
   else if(tela){tela(); if(chave)chavePlan=chave} else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
   // ao abrir, a planilha já vai para o mês corrente
@@ -520,7 +520,7 @@ function corpoMes(m,f){
   const s=saldosDoMes(m), aposConta=S.cfg.meios.findIndex(k=>k.id==='conta')+.5;
   // o cartão "ainda não definido" vem sempre logo depois do Conta / Pix
   const pos=x=>/n[aã]o definido/i.test(meio(x.meio)?.nome||'')?aposConta:S.cfg.meios.findIndex(k=>k.id===x.meio);
-  const doMes=S.lanc.filter(x=>x.mes===m&&anoDe(x)===anoP), passa=x=>(!catsF.size||catsF.has(x.cat))&&(!f||norm([x.desc,x.cat,meio(x.meio)?.nome].join(' ')).includes(f)), soPg=modoPg==='pagos', filtrando=!!f||catsF.size>0||soPg;
+  const doMes=S.lanc.filter(x=>x.mes===m&&anoDe(x)===anoP), passa=x=>(!catsF.size||catsF.has(x.cat))&&doTipo(x)&&(!f||norm([x.desc,x.cat,meio(x.meio)?.nome].join(' ')).includes(f)), soPg=modoPg==='pagos', filtrando=!!f||catsF.size>0||tiposF.size>0||soPg;
   const visiveis=doMes.filter(x=>x.id===destaque?.id||passa(x)&&(modoPg==='todos'||!!x.pago===soPg)).sort((a,b)=>pos(a)-pos(b)||ordemManual(a)-ordemManual(b)||ordemReemb(a)-ordemReemb(b)||chaveData(a).localeCompare(chaveData(b))||(a.ord??1e15)-(b.ord??1e15));
   const fixa=transfFixa;
   const corre={...s.inicio}, anda=l=>l.filter(x=>!x.pago).forEach(x=>{for(const[c,v]of Object.entries(efeito(x)))corre[c]=(corre[c]||0)+v});
@@ -580,17 +580,22 @@ function aviso(texto,desfazer){
   d.querySelector('button').onclick=e=>{e.stopPropagation();desfazer();d.remove()};document.body.append(d);tAviso=setTimeout(()=>d.remove(),8000);
 }
 let catsF=new Set(); // categorias escolhidas nos filtros
+let tiposF=new Set(); // mensal, anual, parc
+const TIPOS_F=[['mensal','Mensais'],['anual','Anuais'],['parc','Parcelados']];
+// mensal e anual vêm da subcategoria (um IPTU parcelado é anual e parcelado)
+const doTipo=x=>!tiposF.size||(tiposF.has('parc')&&!!x.parcela)||tiposF.has(subsDe(x.cat).find(k=>k.nome===x.sub)?.rec);
 let filtrosAbertos=false; // sempre abre com os filtros recolhidos
 function telaPlan(){
-  main.innerHTML=`<div id="filtros" ${filtrosAbertos?'':'hidden'}><input id="busca" placeholder="Buscar item, categoria ou cartão" value="${esc(filtro)}"><div class="legenda">${S.cfg.categorias.map(c=>`<button type="button" class="tag ${catsF.has(c.nome)?'on':''}" aria-pressed="${catsF.has(c.nome)}" data-fc="${esc(c.nome)}" style="--k:${cor(c.nome)}">${esc(c.nome)}</button>`).join(' ')}</div></div><div id="lista"></div>`;
-  $('#filtros').insertAdjacentHTML('afterbegin','<button data-bm="1" class="tf">⧉ Alteração em massa</button> <button type="button" id="limpa" class="tf">✕ Limpar filtros</button>');
-  $('#limpa').onclick=()=>{filtro='';catsF.clear();main.querySelectorAll('[data-fc]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed',false)});$('#busca').value='';lista();marcaFiltro()};
+  main.innerHTML=`<div id="filtros" ${filtrosAbertos?'':'hidden'}><input id="busca" placeholder="Buscar item, categoria ou cartão" value="${esc(filtro)}"><div class="legenda">${TIPOS_F.map(([k,n])=>`<button type="button" class="tag tipo ${tiposF.has(k)?'on':''}" aria-pressed="${tiposF.has(k)}" data-ft="${k}">${n}</button>`).join(' ')}</div><div class="legenda">${S.cfg.categorias.map(c=>`<button type="button" class="tag ${catsF.has(c.nome)?'on':''}" aria-pressed="${catsF.has(c.nome)}" data-fc="${esc(c.nome)}" style="--k:${cor(c.nome)}">${esc(c.nome)}</button>`).join(' ')}</div></div><div id="lista"></div>`;
+  $('#filtros').insertAdjacentHTML('afterbegin','<button type="button" id="limpa" class="tf">✕ Limpar filtros</button>');
+  $('#limpa').onclick=()=>{filtro='';catsF.clear();tiposF.clear();main.querySelectorAll('[data-fc],[data-ft]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed',false)});$('#busca').value='';lista();marcaFiltro()};
   lista(); marcaFiltro();
   main.querySelectorAll('[data-fc]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=b.dataset.fc,on=!catsF.has(c);on?catsF.add(c):catsF.delete(c);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);lista();marcaFiltro()});
+  main.querySelectorAll('[data-ft]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.ft,on=!tiposF.has(k);on?tiposF.add(k):tiposF.delete(k);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);lista();marcaFiltro()});
   $('#vpg').onclick=e=>{e.stopPropagation();menuPagas()}; marcaPagas();
   $('#busca').oninput=e=>{filtro=e.target.value;lista();marcaFiltro()};
 }
-function marcaFiltro(){const b=$('#tf');b.classList.toggle('ativo',filtrosAbertos);b.classList.toggle('ponto',!filtrosAbertos&&!!(filtro||catsF.size));b.setAttribute('aria-expanded',filtrosAbertos);const l=$('#limpa');if(l)l.disabled=!(filtro||catsF.size)}
+function marcaFiltro(){const b=$('#tf');b.classList.toggle('ativo',filtrosAbertos);b.classList.toggle('ponto',!filtrosAbertos&&!!(filtro||catsF.size||tiposF.size));b.setAttribute('aria-expanded',filtrosAbertos);const l=$('#limpa');if(l)l.disabled=!(filtro||catsF.size||tiposF.size)}
 const MODOS_PG=[['abertos','Não pagos','<circle cx="12" cy="12" r="9"/>'],['pagos','Só pagos','<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'],['todos','Todos','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>']];
 const iconePg=p=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function marcaPagas(){const b=$('#vpg'), [,n,p]=MODOS_PG.find(m=>m[0]===modoPg);b.innerHTML=iconePg(p);b.classList.toggle('on',modoPg!=='abertos');b.title='Mostrando: '+n;b.setAttribute('aria-label','Mostrando: '+n)}
