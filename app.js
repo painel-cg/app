@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.145';
+const VERSAO='1.146';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -154,8 +154,10 @@ function planoEq(){
       for(let j=k.i+1;j<24;j++){const t=mes(Math.floor(j/2)+1);menor=Math.min(menor,(j%2?t.antes30:t.antes15)[DE]||0)}
       menor=Math.min(menor,mes(12).fim[DE]||0);
       const baixo=v=>Math.floor((v-FOLGA)/100)*100;
-      // não deixa o Bradesco faltar depois; mas cobre o Nubank agora se ele precisar
-      const novo=Math.max(0,baixo(menor),Math.min(Math.ceil(Math.max(0,-n)/100)*100,baixo(b)));
+      // concentra na 2ª quinzena: ela leva a sobra e já cobre a 1ª do mês seguinte
+      // a 1ª só recebe transferência se o Nubank fosse ficar negativo antes do salário
+      const seg=k.q===2, falta=seg&&k.m<12?Math.min(n,mes(k.m+1).antes15[PARA]||0):n;
+      const novo=Math.max(0,seg?baixo(menor):0,Math.min(Math.ceil(Math.max(0,-falta)/100)*100,baixo(b)));
       if(k.linhas.length)k.linhas.forEach((x,j)=>x.valor=j?0:novo);
       else if(novo){const x={id:`eq-${a}-${k.m}-${k.q}`,ano:a,mes:k.m,q:k.q,dia:'',desc:'Transferência BRA >> NUBANK',cat:'Transferência',sub:'',valor:novo,conta:DE,para:PARA,meio:'conta',parcela:'',obs:'',ord:Date.now(),tipo:'transf',pago:false};copia.push(x);k.linhas=[x]}
       k.novo=novo;
