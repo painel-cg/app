@@ -1,5 +1,5 @@
 {
- "gerado": "2027-01-02T17:06+00:00",
+ "gerado": "2027-01-02T18:15+00:00",
  "itens": [
   {
    "t": "Classe Executiva para Joanesburgo a partir de 220 mil milhas Smiles + taxas",
@@ -353,6 +353,17 @@
    ],
    "tipo": "compra",
    "bonus": 0
+  },
+  {
+   "t": "Smiles tem passagens aéreas a partir de 5.900 milhas + taxas",
+   "u": "https://news.google.com/rss/articles/CBMilwFBVV95cUxQd0QwUTNOay15Q3lOMG1SVWtqOFBKQmtZamlXRndDQmhVOVk5ZFdQeDV3M0N4Z3lmZmNoeThmajgxcEphSzVqUExkZk9pS2llUkxya0s3a1NRVmhqSUNkTm5hZDROcWJUQzFGTU9vT3BOU1JGSDc2Q1hWV0xBRkxpU2JGUzQ4b1FhNHFKUnJSVTQyWUVkdzNz?oc=5",
+   "f": "Passageiro de Primeira",
+   "d": "2026-12-20T08:00+00:00",
+   "progs": [
+    "smiles"
+   ],
+   "tipo": "resgate",
+   "bonus": 0
   }
  ],
  "fontes": [
@@ -360,11 +371,11 @@
   "Melhores Destinos: 21",
   "Melhores Cartões: 10",
   "Pontos pra Voar: 20",
-  "bônus transferência Livelo when:14d: 9",
+  "bônus transferência Livelo when:14d: 8",
   "bônus transferência \"Latam Pass\" when:14d: 9",
-  "bônus transferência Smiles when:14d: 13",
-  "compra de pontos Livelo desconto when:14d: 16",
-  "compra de milhas \"Latam Pass\" desconto when:14d: 20",
+  "bônus transferência Smiles when:14d: 12",
+  "compra de pontos Livelo desconto when:14d: 15",
+  "compra de milhas \"Latam Pass\" desconto when:14d: 19",
   "compra de milhas Smiles desconto when:14d: 19"
  ],
  "erros": []

@@ -1,0 +1,151 @@
+{
+ "juros": {
+  "data": "31/12/2026",
+  "fonte": "Anbima",
+  "2027": 13.3,
+  "2028": 13.29,
+  "2030": 13.7
+ },
+ "divida": {
+  "v": 83.61,
+  "ref": "11/2026"
+ },
+ "divida_focus": {
+  "v": 88.0541,
+  "data": "2026-12-24"
+ },
+ "cambio": {
+  "v": 5.6768,
+  "data": "31/12/2026",
+  "d30": 1.94,
+  "d365": 3.17
+ },
+ "ipca12": {
+  "v": 4.82,
+  "ref": "11/2026"
+ },
+ "noticias": {
+  "fiscal": [
+   {
+    "t": "Pacote fiscal: veja mudanças que começam a valer nesta sexta-feira",
+    "u": "https://news.google.com/rss/articles/CBMivgFBVV95cUxOZkNkVzJQS3dPVFVqUkNPcjJqaVJ5eTFneGhpdmtWSDNWdjI3TU1VN3pDaWpXTUNycEMtOFdxVHFWUjM5dzFzOFMxRGV2R2RjSU5VTXBMRFlZdlRhZG5jTlM5ZzBiWmxKbVloRlYyZzJiSGVGUVpKM2R4OG5zWmtFNUxTd25ZWEh5NG5XYU5ZX3NvTVRla1hyRTBQNjQ3WjZBUXpYRWR3LXdnRUdrWjJ1QWZyUUFoTXRBV1VBOHRR?oc=5",
+    "f": "Agência Brasil",
+    "d": "2027-01-01T12:31+00:00"
+   },
+   {
+    "t": "Dos juros à Eletrobras: as promessas econômicas que Lula 3 não cumpriu",
+    "u": "https://news.google.com/rss/articles/CBMizgFBVV95cUxNZWZKZVBERHNRQ2RqUWpObVBQbkhuSm5NTnV4WTk2MnpYVnh6NC1IU1A5OUdkOWVyNG9zWmV3eExvMHZweTlVVldMRHdhQzE5RU1GZl9JNk12SXFhZEY1Ry1DNjNwbTNlRVRFV1lxb3Q4UmowQUxjTUptWkFaNlhBbE9yYUdjWjN5TDBrSm1RRzVXMkxiNC0yUy03TWlpdUlEb0hWNGZWbmNBOU1kb003RWhUVW5fZUNXZmNfTmR1dV8xcEZzbUEwMlA1MWRvdw?oc=5",
+    "f": "UOL Economia",
+    "d": "2026-12-31T13:30+00:00"
+   },
+   {
+    "t": "Contas públicas têm déficit de R$ 12,4 bilhões em novembro; dívida sobe para 83,6% do PIB, maior nível em quase seis anos",
+    "u": "https://news.google.com/rss/articles/CBMiiAJBVV95cUxQOHZQbFlrNGJDcHF6VVFyVV9XSGl0aEtmZ0NIb1dTNy0ydUFmVXJfdElqRURSSVpuWVBMV1NBVzBETi1iUEVQZC1lSHh2b3pBak9nMnZYTGZtU3pGRWswZHc5dTdPUFdTX3JORm8tVlF0RDA1YTJDR2FIMTdoRmp6TWFXcWtmMFZkSGZyem1XOUZ0WnYyNGs2bEdJWEpxd3ZSaWVJLTdvTXpCVlU0a1lzV05mTk9fOEYtNG5IMWhFbUQ4M1lkek5FdWxrWHg3a1NpZVF4YkZDb1FzYXdRM0ZUR1FQNXItc2dnN0dJUDV3eU1LUWdUWFlkRHhxSkxzMnUtQzM5WnJoRVfSAZcCQVVfeXFMTmV5WjhnRkhtMXFYZ0NIVWp1NWVOcnRhdzItTFB4LVRzNE4wWFY1SFZpbWxuOG5BbXdWdW5WWmh5a2xxVGU5Nnl3T1BrLWhKZGlFZ3NMNHBiVGdYM2dLVnk0OEtUcXZuUGd0X0lPTW5YMjEzQ29jeGxySVd1LUNXZXE0WnN5SWtxeTFSdTB5UTlLUmF2WTNNRjREcldfNUppTVBteWpNX0FFYnhMNTVBX0lkaUZEWjVIc1NXSVgyTEcyR3E1bTVNdVhaMHpfbV9FYm92a3dFUlJkUDFLREZQeWRackxQYUI5UmdIM0UxSkwwM1JOOWZMV3BqdnRiZFl5YlBrWTJJTERIYUdTQ1JKTzZYLVdSZEFN?oc=5",
+    "f": "G1",
+    "d": "2026-12-30T11:37+00:00"
+   }
+  ],
+  "precos": [
+   {
+    "t": "Um papel do Tesouro chegou a subir 25% em 2026, mas perdeu até da poupança; veja qual",
+    "u": "https://news.google.com/rss/articles/CBMixAFBVV95cUxQY3h1RXB4RnJSbEdxampYMExXWXl6VGRRLUh0MFFjMVJMbWRGTG9sV1FMU3kwR0FucUtZbE9vS3paQXliRFRYaXZnT3FkT3VhSkRyWExJNGlDczdleXpLYl9kSTZPajVzSWpQdTE5NldYUHFYX1U0bzhRYzZVRXhMZFdlaVBmMFVoTG1MV29wekRBWDdrTGVrWXZRVVpSSzdudGpla1llc1hSUHhpNXF1bkZ0Qndmcnd3Tl8wQ0ZISlRJS2Nx0gHKAUFVX3lxTE5oQVdUaXV2OGV0bERleHpOaGxBWnR1UjU0U1N2Yi00bXBpZTl1WXVTM3J0eEtEQTg5OE9JUHhMYWMxbWJfMjduY2JHNG5UNzU3UVlSVkx3aEtiRnVMR0dpUWh6TTRHMEM2Qm5jZWFCRXZNb2thSXZaWWQxYzdlZlRCQU1yQ0syTWRKbFpSaUJvZWM1OFlDNXFBYWJRV3oyeElIdWVmVDI5bG1tQ0VUQWl0QzNhMHd1WElPblkxZGJRWXA5NHJYQUQyYWc?oc=5",
+    "f": "InfoMoney",
+    "d": "2027-01-02T08:00+00:00"
+   },
+   {
+    "t": "Quem ganhou do CDI em 2026? Veja os melhores e piores investimentos de renda fixa no ano",
+    "u": "https://news.google.com/rss/articles/CBMivwFBVV95cUxPNlI0NGJzY2o1MFI0bzlieWdDbkdLNm5NcHhWSVMwOGdsX25leEUyMWE5OG9ZWVZybllMYTNtSDlReFdFLWNldkwxaTFpZkZYTUg2MDlCLTg3SmwyS01sOGFBUWFKUE10NzJWcW1JQm1ib1pPc3ZrMjZEMlNFd2d5bi1EVDY3MFY4RUtmQ3lEbUNsTkZuaGZsWklGZldoNWJvRG9rRGRDOG1GcUN1NnRvYm1YQWJyRml6NVdXZXhZaw?oc=5",
+    "f": "Seu Dinheiro",
+    "d": "2027-01-01T10:03+00:00"
+   },
+   {
+    "t": "Tesouro Selic bate Ibovespa, FIIs e ouro no ranking dos melhores investimentos de 2026; veja a lista",
+    "u": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQT0JyX0dVbmQxa3JORzRhT2NhUVV4V3RHYldua3I1N0tpRkN1c3prcVBVTFBGT3JQYVZQeVRLdld4NUM0ODE3Y0RxbFFUZndpSFVlbXdIcEp5RGlCalF3TFZRVUlub2ZTNUNKY0d1ZTlmemVQVG1qQWZ5TGx3WDU1NnFfdnZKNW1KVXVMeW91d3p2Qm1NUzNtR2ZsRmhfNzhMVDBnc1g1VHM3eVo1bEhnSmtlbHFlTzAtRzFva25R?oc=5",
+    "f": "Money Times",
+    "d": "2026-12-30T22:02+00:00"
+   }
+  ],
+  "juros": [
+   {
+    "t": "Mercado eleva previsão de inflação e reduz a de crescimento econômico",
+    "u": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxPTEJiblV6ZS0zX1dlY0lnb1otNGg5TnZZMDc5UW5WcEUzVjBBYVc2Q01KdGpKcmxaWk5vTC1KS1YyS01yOXlZZUJnWjZlc2V1ZGN0QTB0Snl3dzdqUE9sMXlha1h0RnlhaS12bW9GN0FQbzdnLTVRd3dFR1JVd3FOX3lkTGxmbmo5Tnlldk1ONDkxTzFBaXJ1NzBHamdKekpleHBTbVhtek9tZi1PMVN0cUN3RTVweTlZQklPU3Nzc2dGVGs?oc=5",
+    "f": "Agência Brasil",
+    "d": "2026-12-28T18:13+00:00"
+   },
+   {
+    "t": "Juros em 2027: o que a Selic pode indicar para comprar um apartamento",
+    "u": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNU0VzeGU0Y1pyQWt0Y0hkRW5uUDFDb2QweUxiWnpPNTkycFQ0N2lONnNjTnhuRTM0MnQzdTFzbnB1dFlibEtjS1lMMW9MQkdMQlA5eFVtV1U1SmE4Ny0xTlBXcXRKc0lBYjEzdmFQU3RRN1QyRmk3X1hGSV81OEw0Nm9CQ3NKXzdiUmhsakRiVnBwR0lVa0NHV2gySVdlRXJ2WU4yM3g4TXlfWVY5ZHVydG9jT2p4UmNZTExnQ0FFdw?oc=5",
+    "f": "CNN Brasil",
+    "d": "2026-12-28T11:00+00:00"
+   },
+   {
+    "t": "Jéssica Sant'Ana: Decepção de 2026, ciclo de corte de juros foi pequeno e já foi interrompido",
+    "u": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxPQlctUlYtU1V3MWltMk9FOGVLXzlhZ3I4Yk9tV2N0VjktWlIweXZmTFhURTZXU243MFNvZGdLSDNvT1ByTnRkWVFCbWhUNUl3YVMxMm94U19iWWpfby0zM2ZvaXEyRGhDQ01ZSDF0MHNOSWphTzhiLWx6NFdlMHRuYUczWXZuREpQS1ZzaXZvdWdvLU84bkpQRDFpREpiRjQ0dExVS2JfS3lsRDZ5RndPQVh5QXdqVUZkRGgtUXo0elNjZnRZeDduZjlhU0hkS25OTXVhVE96ckM?oc=5",
+    "f": "UOL Economia",
+    "d": "2026-12-28T08:30+00:00"
+   }
+  ],
+  "inflacao": [
+   {
+    "t": "Mercado eleva previsão de inflação e reduz a de crescimento econômico",
+    "u": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxPTEJiblV6ZS0zX1dlY0lnb1otNGg5TnZZMDc5UW5WcEUzVjBBYVc2Q01KdGpKcmxaWk5vTC1KS1YyS01yOXlZZUJnWjZlc2V1ZGN0QTB0Snl3dzdqUE9sMXlha1h0RnlhaS12bW9GN0FQbzdnLTVRd3dFR1JVd3FOX3lkTGxmbmo5Tnlldk1ONDkxTzFBaXJ1NzBHamdKekpleHBTbVhtek9tZi1PMVN0cUN3RTVweTlZQklPU3Nzc2dGVGs?oc=5",
+    "f": "Agência Brasil",
+    "d": "2026-12-28T18:13+00:00"
+   },
+   {
+    "t": "Focus: mercado financeiro volta a elevar projeção da inflação deste ano",
+    "u": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOelZQQ1k1MkZXUmR6aV95bWpNLTVUdU9VSXY1QVpKemhiLTRFUnpXUTFhNVFTNk5oOC1mdG1mWkM3R1Z0QW9nMEo0Wnd5RUllX18yZEFQd044eFpMTnI2ZXowUTNFRGF6b3dqWHRrbEM5WWlxZEhJWWpDZXBvSU5LclAxWXN0QkkxN0ZRa2ZiVGNrOVQyY1VrVGJhalZxRTYxNHhaUUZBMHAxSlBpRVZSQl9n?oc=5",
+    "f": "Folha Vitória",
+    "d": "2026-12-28T16:01+00:00"
+   },
+   {
+    "t": "Último Focus do ano mostra inflação mais alta e economia menor; veja o relatório desta segunda-feira (28)",
+    "u": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxNbGR6Y0EtNmVYQm1teVg3OXpsMzhIaVRpSHpWS1ZoZzdrRkhpWko4UVhveWF3Z1FITVhWWi1XX01RZEE0djh1MG12UGo0eW80dWNETmN6QVpaZ3lpcjNqc19FV0Q1QjdaY0hvUXplMFBFQktNWlNWTEI3dWZyZ0prU0c3em5PUjVHMmZ1ZzRxdjhRbk1GZ1RDbmpnY3RwY2xCV0c0R1hjZk44RUtDd2dWNlVUNTlZQ1ZJaV84MURNVHp6UVJBT1FXMnkyRlZ5ZkNVN2c5Zw?oc=5",
+    "f": "Money Times",
+    "d": "2026-12-28T11:41+00:00"
+   }
+  ],
+  "exterior": [
+   {
+    "t": "Ibovespa vira para queda no último pregão de 2026 e perde os 168 mil pontos; dólar sobe a R$ 5,73",
+    "u": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxPZmRaTDktQWJ2c2RyY0VXYUtKTHlrZ0FqTTVDb1hWaUF0aU5NZEk3cmY5Ukt4WlQ2T2p5WHFqTlU3dkNkcU5ubEZRaUZXNHRYMW9nZnFCendfTUt4S1ltdUJpbEFhSWM1VnFYV0l3VG9aUnVpNXRiM2praWJCUTNFeWxrVGJlUmN4OHVpOVNLVXh4TkFPOFJhMUxwZ1FNQ1Fwd3g4cFZybFZ5T2lOMjNyb3BIUlh1WW9CU2s3TDlLNlB0S2cxLXRIVGV0QmRSRDc50gHWAUFVX3lxTE5XbXRRQ2FSWTRoUmlmU0psbWhjRXNhUWdqQ19jLUh3MFF1azE0cnBpeXlXYndfbUlDTjYzQzdxblVtR19XeFNUY2twTkJScWIwd19LVmhoM3A1Tzk2d1JldEtjRkFnbFBhQzMweGxSRjAtbGpFbGpLM0pRd2p3UlhLUXJBejlGUkZvZVZocTJuNUs5aG9PZVJ1SlRfcHY5MFRYdHpvWDdRTE9CM21lbW15bWU4aFpSZFNHUUdLMEdLTkwtd3lqNllwWU1kNThyZTlTUGctVlE?oc=5",
+    "f": "Estadão",
+    "d": "2026-12-30T21:36+00:00"
+   },
+   {
+    "t": "Ibovespa contraria rali de Natal e cai 5,74% em dezembro; o que esperar de janeiro?",
+    "u": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxQVndqSWxLLUdxekxSZmIwZElVVzZsNEVsN1MybUQzdHQ3ODZOLUVyVE5YNUdGUDhONW9qUHV5MWJDM1pQWlhRbk54cThVLXBqRlgxczY1V21YMmp0SzV6YzB6TXBnOFZaYmhCY3hjdHF3Rm40ajRrLWxsTW5rRVNLS3dSSHVDdThFY1ZMOTExMjFlTGVLVGE1S0NzM0JqdXJ1ckVHckJ5WmJWUDI1MGp5LVdXSGlDQ2tER21jSXkyV1B2Mml0OHJLcEY4UmJ4d3lSalHSAdcBQVVfeXFMTjZCdVZOZ0FzZU9RZ2k2c25MaGtJdk5panItQ0YzT0FmWG82SC01NGJYR3NfOXpwTkY1TTQzSlJURl9La0wxOVpOVXlLRUpRV2JKWWh3QV9hUnZGTDNLSk92WWpvQ19FWGlTeS1oUmhxSGxmQVhzRndacGdyZmxIYW16VGFXbld0aE1DMVplRmZ2dGhuSkNZcDhhcVhBbjh6cXFrRi1fcG9fa2xudmFmazctOGNER1ZocGRVdnM1a3hMd3o5NkVNNFlWbVp0NDVnZkY1RnpyV3M?oc=5",
+    "f": "Estadão",
+    "d": "2026-12-30T21:35+00:00"
+   },
+   {
+    "t": "Dólar e Bolsa viveram dois anos em um. Qual cenário deve prevalecer em 2027?",
+    "u": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOR2ZWbnhjZUdlSzFIRW1JdWJxTXg5cVAya1pjUW5TMjRBTkZ6RFBOSDRrSTItTlR4R0w4d3dGUjg3Y1BIaXBYVUtwd1FzeTVlWjN5RkxsbG9pdVdNWjhVcHdMMURBRzZzNkd6dXVOMGtYVDRDZFVuT3RqS0VkZlY1aW1nT2U1MzkwaEs4NS03S2NfTXROWjl2SlJLc29POFJhYzJYYXduczNRa0xDaE15S09LOHPSAboBQVVfeXFMT0hkVEd0c0JMcVFCR3lqSXRZbWhQUGpvQTJTZGx3Zi12RXJNZUtQNVZkLWZCLU5GcUtXMDNqSW5OV2U0bG5KeXhSQndvbWE5SjJQRmZUU1VsVFF1azNZWVBXVTJpVjdDd1ZfRHpIY0RUdE9kYklxc1VmaTlZLW1iNDZleWJvZTFjUU5kYTFkMUpiV3pKcE1XV2hMME44SDI5YlE2WVptQ2k1ODF2SDBkSG5XVllVRzBvc2RB?oc=5",
+    "f": "Estadão",
+    "d": "2026-12-30T21:31+00:00"
+   }
+  ],
+  "imposto": [
+   {
+    "t": "LCI, LCA, CRI e CRA passam a ter cobrança de 5% de IR a partir de hoje",
+    "u": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxOd0FMT3ExR29qcGdyV0FuSnlwZ1Y4cmJGNmc5UmxhaGswNmlNNHowVmxzMlp0WmFXOGNNTkM4R0h2UzV6MUx1S2Rna1lvT2xkNzRYSTdGSkFpMXQyc1NZSUZvWVJVN3R6cVYyb1Nicm80TzhCcDdyZC1ZRjlYaUhFWnlMV2VwaWhfS3VJY0RKcHFzRU1KS1lwNTNEbDZrZ0p5WGo2OE9UNE16ZjEzX1dIZnI5ZHBaTWQtcUU4TmIzd2pPNFhBemZKZw?oc=5",
+    "f": "CNN Brasil",
+    "d": "2027-01-01T07:04+00:00"
+   },
+   {
+    "t": "LCI e LCA passam a pagar IR de 5% em 2027; veja o que muda",
+    "u": "https://news.google.com/rss/articles/CBMisgFBVV95cUxPMVA4b3Y0bEo3bWdSTmR5QWxQNEx0ZWdFNlNBSUpUVjFTWWlFX1hNbjdvOEhwV2xRX1c3N21KdnlwZkNTajV0d2JPUUQwVUVERVVMUjdtdjlNenZvbUhQZ0NwcFRSbU0ya2xYUFlQY25hVXMwU09Ld1dCamZMUzRNajI5UUloRHNwclROcThLMjlIZlVOdnJIdHlWOTl6MkltbE9oUkJtSDRNMFlfam1QcXln?oc=5",
+    "f": "Agência Brasil",
+    "d": "2026-12-30T11:06+00:00"
+   },
+   {
+    "t": "LCI e LCA terão Imposto de Renda em 2027: como ficam os investimentos em renda fixa?",
+    "u": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxPSG9XekJYalBOQzdnLXJyeXc1cFRzdURRbEpmX0xjVHVUMmpHbDUycjlhcFluOFQ0UFhYay13V0pnbEtOODA3T0ViUkl6QW1uVXdhY2YyLWdicWNsaktnX3F1NUR3eG5QVloxRkNYRy13UEJnYnAxNExzV043MTFzdzVDTzZOZ2lqaGJQVDhBUjVTZlBUdGRFNkZYV04tME5CTERzdmdSTF9SNzloeDJ2UVVIWkNuN2JSUlJQRTN2ZmJKNUw0YWNzbzh6dDU0SnlkcXfSAdcBQVVfeXFMT0RMS19ab01nMS04MGRQUW4xRF9iWVVOeWhiUEttNkdOOTBFcFVnVndxSWx1ZXZDc1RNajViMmpCUldRY2VDTUJ0ekR6anlHeDNZRHFtQnNueEFqY3I1UE9XZVpCMUhnZkxwdmp6STBza0hJazl3VUVMNW9lbEpRVDN6Tk85RjQ1VHEwcHU4WUY5clNwVDYweUhnQkdUZnlVVjQ5bnRNdUx3bk1KOW1CZ2M3eTZGX3V5b1hrZERJQ1cxVF83YUxGUm1TRTM2VEZCajdvYjY5WjQ?oc=5",
+    "f": "Estadão",
+    "d": "2026-12-29T16:38+00:00"
+   }
+  ]
+ },
+ "gerado": "2027-01-02T18:15:20Z",
+ "erros": []
+}
