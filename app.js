@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.155';
+const VERSAO='1.156';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -244,7 +244,7 @@ function render(){
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
-  const chave=view==='plan'?[anoP,filtro,[...catsF].join(),[...tiposF].join(),modoPg,nGravou,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
+  const chave=view==='plan'?[anoP,filtro,[...catsF].join(),[...tiposF].join(),modoPg,nGravou,S.mi,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
   if(chave&&chavePlan&&chave.every((v,i)=>v===chavePlan[i])&&main.querySelector('.planw')){const w=$('.planw');w.scrollLeft=posPlan[0];w.scrollTop=posPlan[1]}
   else if(tela){tela(); if(chave)chavePlan=chave} else main.innerHTML=`<div class="card"><b>${esc(nomePagina(view))}</b><p class="m">Ainda não construído. Fica reservado no menu.</p></div>`;
   // ao abrir, a planilha já vai para o mês corrente
@@ -507,7 +507,7 @@ function garantirOrdem(){
 function linhaItem(x){
   const e=x.pago&&x.aplicado?x.aplicado:efeito(x), nomeM=x.tipo==='transf'?'':meio(x.meio)?.nome||'', d=dataLinha(x);
   return `<tr class="item ${x.pago?'paid':''}" data-id="${x.id}" ${grupoDe(x)?`data-g="${grupoDe(x)}"`:''}><th><div class="linha" data-e="${x.id}" title="${esc(x.desc)}"><span class="nome">${esc(x.desc)}</span>${x.fixo?'<span class="trava" title="Valor travado: a equalização automática não mexe">🔒</span>':''}${!x.parcela&&(vezes(x)>1||recDe(x))?`<button class="rec" data-oc="${x.id}" title="${recDe(x)?'Recorrente '+recDe(x):vezes(x)+' vezes'}" aria-label="Ver ocorrências">⟳</button>`:''}${x.obs?`<button class="obs" data-o="${x.id}" title="${esc(x.obs)}" aria-label="Ver observação">ⓘ</button>`:''}${x.parcela?`<button class="parc" data-oc="${x.id}" title="Ver parcelas" aria-label="Ver parcelas ${esc(x.parcela)}">${esc(x.parcela)}</button>`:''}${x.moeda==='USD'?`<b class="usd">US$</b>`:''}<button class="mais" data-menu="${x.id}" aria-label="Opções" aria-haspopup="menu">⋮</button></div></th>
-  <td class="dt ${d.est?'est':''}" title="${d.est?'Data estimada':d.full||d.t}">${d.t}</td>${x.tipo==='transf'&&Math.abs(x.valor)<.004?S.cfg.contas.map(c=>c.id===x.conta||c.id===x.para?'<td class="v">0,00</td>':cel(0)).join('')+cel(0):x.tipo!=='transf'&&Math.abs(soma(e))<.004?S.cfg.contas.map(c=>c.id===x.conta?'<td class="v">0,00</td>':cel(0)).join('')+'<td class="v">0,00</td>':S.cfg.contas.map(c=>cel(e[c.id]||0)).join('')+cel(soma(e))}
+  <td class="dt ${d.est?'est':''}" title="${d.est?'Data estimada':d.full||d.t}">${d.t}${miPtsDe(x)?`<small class="mi-tag" title="pontos comprados">${miPts(miPtsDe(x))}</small>`:''}</td>${x.tipo==='transf'&&Math.abs(x.valor)<.004?S.cfg.contas.map(c=>c.id===x.conta||c.id===x.para?'<td class="v">0,00</td>':cel(0)).join('')+cel(0):x.tipo!=='transf'&&Math.abs(soma(e))<.004?S.cfg.contas.map(c=>c.id===x.conta?'<td class="v">0,00</td>':cel(0)).join('')+'<td class="v">0,00</td>':S.cfg.contas.map(c=>cel(e[c.id]||0)).join('')+cel(soma(e))}
   <td class="esq"><span class="tag" style="--k:${cor(x.cat)}">${esc(rotCat(x))}</span></td><td class="esq">${nomeM?`<span class="meio">${esc(nomeM)}</span>`:''}${x.moeda==='USD'?` <span class="meio">US$ ${nf(x.valorUsd)}</span>`:''}</td>
   <td class="acao"><button class="ck ${x.pago?'on':''}" data-p="${x.id}" aria-label="Pago">✓</button></td></tr>`;
 }
@@ -1792,30 +1792,62 @@ function miTaxa(k){
   return v?{mes:v,txt:brl(v)+' por mês, das suas despesas'}:null;
 }
 const miClube=k=>{const t=miTaxa(k);return t?t.mes/miP(k).clube.pts*1000:null};
-// média paga nos últimos 12 meses: clube, compras e o que veio transferido (ao preço da origem)
+// preço médio: o que entra de graça baixa a média, o que é pago puxa para o preço pago
 function miMedia(k,semTransf){
-  if(miP(k).preco>0)return {v:miP(k).preco,manual:true,extras:0};
-  const t=miTaxa(k), corte=(+hojeIso().slice(0,4)-1)+hojeIso().slice(4);
-  let custo=t?t.mes*12:0, pts=t?miP(k).clube.pts*12:0, extras=0;
+  const p=miP(k), t=miTaxa(k), c=p.clube||{}, h=hojeIso();
+  const entra=m=>{ // [pontos, custo] do que entrou no programa
+    if(m.tipo==='transf'&&m.para===k){const o=!semTransf&&miMedia(m.prog,true);return o?[miChega(m),m.pts*o.v/1000]:null}
+    if(m.prog!==k)return null;
+    if(m.tipo==='compra')return m.custo>0?[m.pts,m.custo]:null;
+    return m.tipo==='gratis'?[m.pts,0]:null;
+  };
+  if(p.preco>0){
+    // o valor definido vale para o saldo daquele dia; o que entra depois recalcula
+    const b=p.precoBase||p.base, ev=[];
+    let pts=b?b.saldo:0, custo=pts*p.preco/1000, extras=0;
+    if(b){
+      if(c.pts&&c.dia&&t)for(const d of miCreditos(b.data,h,c.dia))ev.push({data:d,ts:0,e:[c.pts,t.mes]});
+      for(const m of miMovs()){
+        if(!miDepois(m,b))continue;
+        if(m.prog===k&&(m.tipo==='saida'||m.tipo==='transf'))ev.push({data:m.data,ts:m.ts,sai:m.pts});
+        else{const e=entra(m);if(e)ev.push({data:m.data,ts:m.ts,e})}
+      }
+    }
+    for(const x of ev.sort((x,y)=>x.data.localeCompare(y.data)||x.ts-y.ts)){
+      if(x.sai){const f=pts>0?Math.max(0,1-x.sai/pts):0;pts*=f;custo*=f}
+      else{pts+=x.e[0];custo+=x.e[1];extras++}
+    }
+    return {v:pts>0?custo/pts*1000:p.preco,manual:true,extras};
+  }
+  // sem valor definido: tudo que entrou nos últimos 12 meses
+  const corte=(+h.slice(0,4)-1)+h.slice(4);
+  let custo=t?t.mes*12:0, pts=t?c.pts*12:0, extras=0;
   for(const m of miMovs()){
     if(m.data<=corte)continue;
-    if(m.tipo==='compra'&&m.prog===k&&m.custo>0){custo+=m.custo;pts+=m.pts;extras++}
-    if(!semTransf&&m.tipo==='transf'&&m.para===k){const o=miMedia(m.prog,true);if(o){custo+=m.pts*o.v/1000;pts+=miChega(m);extras++}}
+    const e=entra(m); if(e){pts+=e[0];custo+=e[1];extras++}
   }
   return pts?{v:custo/pts*1000,extras}:null;
 }
 // compras de pontos que já estão no orçamento e ainda não têm a quantidade informada
+// identifica a compra no orçamento: todas as parcelas dão a mesma referência
+function miRef(x){
+  const [i,n]=(x.parcela||'1/1').split('/').map(Number), dt=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(x.dia||'');
+  let data;
+  if(dt)data=dt[3]+'-'+dt[2]+'-'+dt[1];
+  else{const t=anoDe(x)*12+x.mes-1-((i||1)-1);data=Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')+'-'+String(parseInt(x.dia,10)||1).padStart(2,'0')}
+  return {data,n:n||1,ref:norm(x.desc)+'|'+data+'|'+Math.abs(x.valor)+'|'+(n||1)};
+}
+function miPtsDe(x){
+  if(x.sub!=='Compra de pontos')return 0;
+  const r=miRef(x).ref; return miMovs().find(m=>m.ref===r)?.pts||0;
+}
 function miDasDespesas(){
   const h=hojeIso(), corte=(+h.slice(0,4)-1)+h.slice(4), g=new Map(), ja=new Set(miMovs().map(m=>m.ref));
   for(const x of S.lanc){
     if(x.sub!=='Compra de pontos'||!(x.valor<0))continue;
-    const [i,n]=(x.parcela||'1/1').split('/').map(Number), dt=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(x.dia||'');
-    let data;
-    if(dt)data=dt[3]+'-'+dt[2]+'-'+dt[1];
-    else{const t=anoDe(x)*12+x.mes-1-((i||1)-1);data=Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')+'-'+String(parseInt(x.dia,10)||1).padStart(2,'0')}
-    if(data>h||data<=corte)continue;
-    const ref=norm(x.desc)+'|'+data+'|'+Math.abs(x.valor)+'|'+(n||1);
-    if(!ja.has(ref))g.set(ref,{ref,data,desc:x.desc,n:n||1,total:r2(Math.abs(x.valor)*(n||1)),prog:Object.keys(MI_PROG).find(k=>norm(x.desc).includes(k))||''});
+    const {data,n,ref}=miRef(x);
+    if(data>h||data<=corte||ja.has(ref))continue;
+    g.set(ref,{ref,data,desc:x.desc,n,total:r2(Math.abs(x.valor)*n),prog:Object.keys(MI_PROG).find(k=>norm(x.desc).includes(k))||''});
   }
   return [...g.values()].sort((a,b)=>b.data.localeCompare(a.data));
 }
@@ -1850,9 +1882,10 @@ function miPreco(k){
   const p=miP(k), v0=p.preco;
   delete p.preco; const auto=miMedia(k); if(v0)p.preco=v0;
   miDlg(MI_PROG[k].nome,`<label>Valor do milheiro (R$)</label><input name="v" data-din inputmode="numeric" placeholder="0,00" value="${p.preco?nf(p.preco):''}">
-    <div class="m">Fica valendo até você mudar.${auto?' Em branco, o portal calcula pelos clubes e compras: '+brl(auto.v)+'.':''}</div>`,f=>{
+    <div class="m">Vale para o saldo de hoje. O que entrar depois recalcula a média.${auto?' Em branco, o portal calcula pelos clubes e compras: '+brl(auto.v)+'.':''}</div>`,f=>{
     const v=r2(num(f.elements.v.value)||0);
-    miGrava(n=>{const x=n.p[k]??={};if(v>0)x.preco=v;else delete x.preco},MI_PROG[k].nome+(v>0?': '+brl(v)+' o milheiro':': valor calculado'));
+    const hoje=miSaldo(k);
+    miGrava(n=>{const x=n.p[k]??={};if(v>0){x.preco=v;if(hoje)x.precoBase={saldo:hoje.s,data:hojeIso(),ts:Date.now()}}else{delete x.preco;delete x.precoBase}},MI_PROG[k].nome+(v>0?': '+brl(v)+' o milheiro':': valor calculado'));
   });
 }
 function miPendentes(){
@@ -1871,8 +1904,39 @@ function miQualif(k){
 const gravarMi=()=>gravar([['set','meta/milhas',JSON.parse(JSON.stringify(S.mi))]]);
 function miGrava(muda,texto){
   const antes=JSON.stringify(S.mi||{p:{},movs:[]}), novo=JSON.parse(antes);
-  novo.p??={};novo.movs??=[];muda(novo);S.mi=novo;gravarMi();dlg.open&&dlg.close();telaMilhas();
+  novo.p??={};novo.movs??=[];
+  for(const x of Object.values(novo.p))if(x.preco>0&&!x.precoBase&&x.base)x.precoBase={...x.base};
+  muda(novo);S.mi=novo;gravarMi();dlg.open&&dlg.close();telaMilhas();
   if(texto)aviso(texto,()=>{S.mi=JSON.parse(antes);gravarMi();telaMilhas()});
+}
+const PROMOS='https://raw.githubusercontent.com/painel-cg/app/dados/promos.json';
+let promos=null, promosDia='', promoProg='', promoTipo='pontos', promoTodas=false;
+const PROMO_TIPO={transf:'Transferência',compra:'Compra',clube:'Clube',resgate:'Passagem'};
+async function miBuscaPromos(){
+  const dia=new Date().toDateString(); if(promosDia===dia)return; promosDia=dia;
+  try{const r=await fetch(PROMOS,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!Array.isArray(d.itens))throw 0;promos=d}
+  catch{promos={...(promos||{itens:[]}),falhou:true}}
+  if(view==='milhas'&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))telaMilhas();
+}
+// compara o que a notícia anuncia com o valor de milheiro que ele usa
+function miAvalia(i){
+  const meu=k=>miMedia(k)?.v, linha=(v,ref,txt)=>`<em class="${v<=ref?'pos':'neg'}">${txt} · ${v<=ref?'abaixo':'acima'} do seu ${brl(ref)}</em>`;
+  if(i.tipo==='transf'&&i.bonus&&i.progs.includes('livelo')&&i.progs.includes('latam')&&meu('livelo')&&meu('latam')){
+    const v=meu('livelo')/(1+i.bonus/100);return linha(v,meu('latam'),'Via Livelo com '+i.bonus+'%: '+brl(v)+' o milheiro')}
+  const p=/milheiro[^%]*?r\$\s*(\d+(?:,\d{1,2})?)/i.exec(i.t);
+  if(p&&i.progs.length===1&&meu(i.progs[0])){const v=num(p[1]);return linha(v,meu(i.progs[0]),'Milheiro anunciado: '+brl(v))}
+  return '';
+}
+function miPromos(){
+  if(!promos)return `<div class="card"><b>Promoções</b><div class="m">Buscando...</div></div>`;
+  const l=promos.itens.filter(i=>/^https:\/\//.test(i.u)&&(promoTipo==='resgate')===(i.tipo==='resgate')&&(!promoProg||i.progs.includes(promoProg)));
+  const vis=promoTodas?l:l.slice(0,6), botoes=(lista,sel,attr)=>`<div class="pills seg">${lista.map(([k,n])=>`<button type="button" ${attr}="${k}" class="${k===sel?'on':''}">${n}</button>`).join('')}</div>`;
+  const quando=promos.gerado?new Date(promos.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  return `<div class="card"><b>Promoções</b><div class="m">Notícias de sites de milhas${quando?', buscadas em '+quando:''}. Confira as regras no link.</div>
+    ${botoes([['pontos','Pontos e bônus'],['resgate','Passagens']],promoTipo,'data-pmt')}${botoes([['','Todos'],...Object.entries(MI_PROG).map(([k,p])=>[k,p.nome])],promoProg,'data-pmp')}
+    ${promos.falhou?'<div class="m neg">Não consegui buscar agora.</div>':''}
+    ${vis.map(i=>`<a class="mi-p" href="${esc(i.u)}" target="_blank" rel="noopener noreferrer"><span>${i.progs.filter(k=>MI_PROG[k]).map(k=>`<i style="--k:${MI_PROG[k].cor}">${MI_PROG[k].nome}</i>`).join('')}<i>${PROMO_TIPO[i.tipo]||''}${i.bonus?' até '+(+i.bonus)+'%':''}</i></span><b>${esc(i.t)}</b>${miAvalia(i)}<small>${esc(i.f)} · ${esc(new Date(i.d).toLocaleDateString('pt-BR').slice(0,5))}</small></a>`).join('')||'<div class="m">Nada nos últimos 15 dias para esse filtro.</div>'}
+    ${l.length>6?`<div class="mi-b"><button type="button" data-pmm="1">${promoTodas?'Ver menos':'Ver todas ('+l.length+')'}</button></div>`:''}</div>`;
 }
 function miCartao(k){
   const P=MI_PROG[k], p=miP(k), c=p.clube||{}, s=miSaldo(k), t=miTaxa(k), milh=miClube(k), med=miMedia(k);
@@ -1899,13 +1963,13 @@ function miCartao(k){
     <div class="mi-b"><button type="button" data-mia="saldo" data-mik="${k}">Saldo</button><button type="button" data-mia="mov" data-mik="${k}">Lançar</button><button type="button" data-mia="clube" data-mik="${k}">Ajustar</button></div></div>`;
 }
 function miComparar(){
-  const meu=miP('latam').preco>0, a=meu?miP('latam').preco:miClube('latam'), l=miMedia('livelo',true);
+  const meu=miP('latam').preco>0, a=meu?miMedia('latam').v:miClube('latam'), l=miMedia('livelo',true);
   if(!a||!l)return '';
   const b=miBonus??(miP('latam').clube?.bonusTransf||0), via=l.v/(1+b/100), max=Math.max(a,via), corte=Math.round((l.v/a-1)*100);
   const barra=(n,v,cor)=>`<div class="mi-r"><span>${n}</span><b class="${v<=Math.min(a,via)?'pos':''}">${brl(v)}</b></div><div class="mi-bar"><u style="width:${Math.round(v/max*100)}%;background:${cor}"></u></div>`;
   return `<div class="card"><b>Milheiro LATAM: direto ou via Livelo?</b><div class="m">Bônus da transferência (toque para testar uma promoção):</div>
     <div class="pills seg">${[0,25,80,100].map(v=>`<button type="button" data-mib="${v}" class="${v===b?'on':''}">${v}%</button>`).join('')}<input id="miB" inputmode="numeric" value="${b}" aria-label="outro bônus em %"></div>
-    ${barra(meu?'LATAM (seu valor)':'Clube LATAM',a,MI_PROG.latam.cor)}${barra('Livelo transferida com '+b+'%',via,MI_PROG.livelo.cor)}
+    ${barra(meu?'LATAM (sua média)':'Clube LATAM',a,MI_PROG.latam.cor)}${barra('Livelo transferida com '+b+'%',via,MI_PROG.livelo.cor)}
     <div class="mi-res">${corte>0?`A transferência só sai mais barata com bônus acima de <b>${corte}%</b>.`:'A Livelo sai mais barata mesmo sem bônus.'}</div></div>`;
 }
 function telaMilhas(){
@@ -1913,16 +1977,21 @@ function telaMilhas(){
   const movs=miMovs().slice().sort((a,b)=>b.data.localeCompare(a.data)||b.ts-a.ts).slice(0,10);
   const desc=m=>m.tipo==='transf'?`${MI_PROG[m.prog].nome} → ${MI_PROG[m.para].nome}${m.bonus?' (+'+m.bonus+'%)':''}`:MI_PROG[m.prog].nome+' · '+MI_TIPOS.find(x=>x[0]===m.tipo)[1].toLowerCase();
   main.innerHTML=`${!S.mi?`<div class="card"><b>Comece por aqui</b><div class="m">Importe o arquivo de milhas ou toque em Saldo e Ajustar em cada programa.</div><div class="mi-b"><button type="button" class="pri" data-mia="imp">Importar arquivo</button></div></div>`:''}
-  ${miResumo()}${miPendentes()}${ks.map(miCartao).join('')}${miComparar()}
+  ${miResumo()}${miPendentes()}${miPromos()}${ks.map(miCartao).join('')}${miComparar()}
   ${porAno?`<div class="card"><div class="mi-r"><span>Clubes por ano</span><b>${brl(porAno)}</b></div></div>`:''}
-  ${movs.length?`<div class="card"><b>Últimos lançamentos</b>${movs.map(m=>`<div class="mi-m"><span>${miDia(m.data)} ${esc(desc(m))}${m.obs?'<small>'+esc(m.obs)+'</small>':''}</span><b class="${m.tipo==='saida'?'neg':''}">${m.tipo==='saida'?'−':m.tipo==='transf'?'':'+'}${miPts(m.pts)}${m.custo?'<small>'+brl(m.custo)+'</small>':''}</b><button type="button" data-mix="${m.id}" aria-label="Excluir">✕</button></div>`).join('')}</div>`:''}
-  <div class="card"><div class="m">O portal não entra nos programas: soma os créditos do clube ao saldo informado. Confira no app de vez em quando e toque em Saldo.</div></div>
+  ${movs.length?`<div class="card"><b>Últimos lançamentos</b>${movs.map(m=>`<div class="mi-m"><span>${m.data.slice(0,4)===hojeIso().slice(0,4)?miDia(m.data):miDiaAno(m.data)} ${esc(desc(m))}${m.obs?'<small>'+esc(m.obs)+'</small>':''}</span><b class="${m.tipo==='saida'?'neg':''}">${m.tipo==='saida'?'−':m.tipo==='transf'?'':'+'}${miPts(m.pts)}${m.custo?'<small>'+brl(m.custo)+' · '+brl(m.custo/m.pts*1000)+' o mil</small>':''}</b><button type="button" data-mix="${m.id}" aria-label="Excluir">✕</button></div>`).join('')}</div>`:''}
+  <div class="card"><div class="m">O portal não entra nos programas: soma os créditos do clube ao saldo informado. Confira no app de vez em quando e toque em Saldo.</div>${S.mi?'<div class="mi-b"><button type="button" data-mia="imp">Importar arquivo</button></div>':''}</div>
   <input type="file" id="miArq" accept=".json" hidden>`;
   main.querySelectorAll('[data-mia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mik;({preco:miPreco,saldo:miEditaSaldo,mov:miLancar,clube:miAjustar,imp:()=>$('#miArq').click()})[b.dataset.mia](k)});
   main.querySelectorAll('[data-mib]').forEach(b=>b.onclick=e=>{e.stopPropagation();miBonus=+b.dataset.mib;telaMilhas()});
   if($('#miB'))$('#miB').onchange=e=>{miBonus=Math.min(300,miInt(e.target.value));telaMilhas()};
   $('#miArq').onchange=e=>importar(e.target.files[0]);
   const pend=miDasDespesas();
+  main.querySelectorAll('[data-pmt]').forEach(b=>b.onclick=e=>{e.stopPropagation();promoTipo=b.dataset.pmt;promoTodas=false;telaMilhas()});
+  main.querySelectorAll('[data-pmp]').forEach(b=>b.onclick=e=>{e.stopPropagation();promoProg=b.dataset.pmp;promoTodas=false;telaMilhas()});
+  main.querySelectorAll('[data-pmm]').forEach(b=>b.onclick=e=>{e.stopPropagation();promoTodas=!promoTodas;telaMilhas()});
+  main.querySelectorAll('.mi-p').forEach(q=>q.onclick=e=>e.stopPropagation());
+  miBuscaPromos();
   main.querySelectorAll('[data-mic]').forEach(b=>b.onclick=e=>{e.stopPropagation();miInformar(pend[+b.dataset.mic])});
   main.querySelectorAll('[data-mix]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.mix;if(!await confirmar('Excluir este lançamento?'))return;miGrava(n=>{n.movs=n.movs.filter(x=>x.id!==id)},'Lançamento excluído')});
 }
@@ -2010,6 +2079,13 @@ function miAjustar(k){
   });
 }
 async function aplicarMilhas(d){
+  if(!d.p&&Array.isArray(d.movs)){
+    const ja=new Set(miMovs().flatMap(m=>[m.id,m.ref]).filter(Boolean));
+    const novos=d.movs.filter(m=>MI_PROG[m.prog]&&m.pts>0&&m.data&&!ja.has(m.id)&&!(m.ref&&ja.has(m.ref)));
+    if(!novos.length)return avisar('Esses lançamentos já estão no portal.');
+    abrirPagina('milhas');
+    return miGrava(n=>n.movs.push(...novos),novos.length+' lançamentos importados');
+  }
   if(!d.p)return avisar('Arquivo de milhas sem dados.');
   if(S.mi&&!await confirmar('Substituir os dados de milhas pelos do arquivo?'))return;
   const p=JSON.parse(JSON.stringify(d.p)), ts=Date.now();
@@ -3494,6 +3570,7 @@ function formulario(x,tipo,ini={}){
   dlg.innerHTML=`<form id="f" autocomplete="off"><div class="topo"><h2>${novo?'Novo lançamento':'Editar lançamento'}</h2><button type="button" id="fc" aria-label="Fechar">✕</button></div>
   ${pills('modo',[['gasto','Gasto'],['rec','Recebimento'],['sal','Salário'],['transf','Transferência']],tipo)}
   <label>Descrição</label><input name="desc" value="${esc(x?.desc??ini.desc??(t?'Transferência':sl?'Salário':''))}"><div id="sug"></div>
+  ${x&&miPtsDe(x)?`<div class="m"><b>${miPts(miPtsDe(x))} pontos comprados</b> nesta compra.</div>`:''}
   <label>Observação</label><textarea name="obs" rows="2" placeholder="opcional">${esc(x?.obs??ini.obs??'')}</textarea>
   <label>Valor</label><div class="valor">${pills('moeda',[['BRL','R$'],['USD','US$']],usd?'USD':'BRL')}<input name="valor" inputmode="numeric" placeholder="0,00" ${x?.auto?'readonly':''} value="${v0==null?'':nf(v0)}"></div>
   <div id="cambio" hidden><label>Cotação do dólar (R$)</label><input name="cot" inputmode="decimal" value="${String(x?.cotacao??S.cfg.dolar??'').replace('.',',')}" placeholder="ex.: 5,40"><div class="conv" id="conv"></div></div>
@@ -3778,7 +3855,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
         F.onSnapshot(ref('meta/aposent'),d=>{if(d.metadata.hasPendingWrites)return;S.apos=d.data();atualizaAp()},erro),
         F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem();if(view==='dolar'&&!dlg.open&&!main.contains(document.activeElement?.closest('input')))telaDolar()},erro),
-        F.onSnapshot(ref('meta/milhas'),d=>{S.mi=d.data();if(view==='milhas'&&!dlg.open)telaMilhas()},erro),
+        F.onSnapshot(ref('meta/milhas'),d=>{S.mi=d.data();if(!dlg.open){if(view==='milhas')telaMilhas();else if(view==='plan'&&S.lanc.length)render()}},erro),
         F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();atualizaAp();if(view==='fgts')telaFgts()},erro),
         F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};atualizaAp();if(view==='invest'&&!dlg.open)telaInvest()},erro),
         F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{const antes=S.servidor;S.servidor||=!q.metadata.fromCache;if(got.l&&antes===S.servidor&&!q.docChanges().length)return;S.lanc=q.docs.map(d=>d.data());pronto('l')},erro)];
