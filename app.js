@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.158';
+const VERSAO='1.159';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -210,6 +210,11 @@ function abrirAno(y,k){
   else{anoSel=y; if(k==='plan'&&anoP!==y){anoP=y;posPlan=[0,0];const w=$('.planw');if(w)w.remove()}}
   view=k;menu(false);render();
 }
+function botaoVai(){
+  const b=$('#vai'), d={viagem:['dolar','💵 Dólar nos cartões'],dolar:['viagem','✈️ Viagem']}[view];
+  b.hidden=!d; document.body.classList.toggle('comvai',!!d);
+  if(d){b.textContent=d[1];b.onclick=e=>{e.stopPropagation();abrirPagina(d[0]);scrollTo(0,0)}}
+}
 function abrirPagina(v){
   const m=v.match(/^(\d{4})-(.+)$/); if(m)return abrirAno(+m[1],m[2]);
   if(PAGINAS[v])return abrirAno(anoPadrao(),v);
@@ -241,7 +246,7 @@ function render(){
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
   const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,dolar:telaDolar,milhas:telaMilhas,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
-  $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
+  $('#add').hidden=!['plan','ano','cat'].includes(view); botaoVai(); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
   const chave=view==='plan'?[anoP,filtro,[...catsF].join(),[...tiposF].join(),modoPg,nGravou,S.mi,S.lanc,S.saldos,S.cfg,new Date().toDateString()]:null;
@@ -984,6 +989,8 @@ const rdIso=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'
 const MERCADO='https://raw.githubusercontent.com/painel-cg/app/dados/mercado.json';
 // curva de juros, indicadores e manchetes, atualizados pela mesma rotina
 const RADAR='https://raw.githubusercontent.com/painel-cg/app/dados/radar.json';
+// textos de análise reescritos a cada 15 dias por uma tarefa agendada do Claude
+const ANALISE='https://raw.githubusercontent.com/painel-cg/app/dados/analise.json';
 const RD_SC={queda:{n:'Juros caem',e:'📉',s:[13.25,11.9,10.75,10.25,10],i:[5.4,4.1,4,3.8,3.8],pre:11,ip:6,t:'O que o mercado de economistas (Focus) espera: Selic perto de 10,5% em 2029 e inflação voltando para 4%.'},
   parado:{n:'Tudo parado',e:'⏸️',s:[13.75,13.75,13.75,13.75,13.75],i:[5.4,5,5,5,5],pre:13.35,ip:7.35,t:'Hipótese minha: Selic parada em 13,75% e inflação ao redor de 5%.'},
   estresse:{n:'Estresse',e:'⛈️',s:[15,15,13.5,13,12.5],i:[7,7.5,6.5,6,6],pre:16.5,ip:9,t:'Hipótese minha de crise fiscal: Selic volta a 15%, inflação perto de 7% e os títulos passam a pagar bem mais (o preço dos que você já tem cai).'}};
@@ -1031,6 +1038,24 @@ const rdDivForca=()=>RD.div.v>=85?5:RD.div.v>=75?4:RD.div.v>=65?3:2;
 const rdCamForca=()=>{const m=Math.max(Math.abs(RD.cam.d30),Math.abs(RD.cam.d365)/3);return m>=8?5:m>=5?4:m>=3?3:2};
 const rdVar=v=>(v>=0?'+':'−')+rdP(Math.abs(v),1);
 const rdDivida=()=>`A dívida bruta do governo estava em ${rdP(RD.div.v,1)} do PIB em ${RD.div.ref} (Banco Central)${RD.divF?.v?`, e os economistas do Focus esperam ${rdP(RD.divF.v,1)} no fim de 2027`:''}.`;
+// os textos chegam sem formatação; {selic}, {ipca}, {pre} e {ip} viram o número do dia
+const rdTx=t=>esc(String(t)).replace(/\{(selic|ipca|pre|ip)\}/g,(m,k)=>rdP(RD[k]));
+const rdAn=(...c)=>{const v=c.reduce((o,k)=>o?.[k],RD.an);return typeof v==='string'&&v.trim()&&v.length<=600?v:''};
+const rdAnEm=()=>{const d=rdIso(RD.an?.data);return d?d.slice(0,5):''};
+function rdAnaliseCard(){
+  return rdAn('resumo')?`<div class="card"><div class="rd-t"><b>🧠 Leitura de ${rdAnEm()}</b><button type="button" class="rd-q" data-rad="an">detalhes</button></div><div class="rd-res">${rdTx(rdAn('resumo'))}</div></div>`:'';
+}
+function rdAnaliseDet(){
+  const l=(x)=>Array.isArray(x)?x.slice(0,6):[];
+  return`<p>${rdTx(rdAn('resumo'))}</p>${l(RD.an.pontos).filter(t=>typeof t==='string').map(t=>`<p>• ${rdTx(t.slice(0,400))}</p>`).join('')}
+    ${l(RD.an.fontes).filter(f=>/^https:\/\//.test(f?.u)).map(f=>`<a class="rd-not" href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(String(f.t).slice(0,180))}</a>`).join('')}
+    <p class="m">Escrita pelo Claude em ${rdIso(RD.an.data)}, sem revisão humana. Confira o que for importante. Não é recomendação de investimento.</p>`;
+}
+function rdCaminho(c){
+  const t=k=>rdAn('caminhos',c.id,k);
+  if(!t('porque')||!t('risco'))return c.h;
+  return`<p><b>Por que faz sentido:</b> ${rdTx(t('porque'))}</p><p><b>Risco:</b> ${rdTx(t('risco'))}</p>${t('extra')?`<p>${rdTx(t('extra'))}</p>`:''}<p class="m">Análise escrita pelo Claude em ${rdAnEm()}.</p>`;
+}
 function rdNot(tema){
   const l=(RD.not?.[tema]||[]).filter(n=>/^https:\/\//.test(n.u));
   return l.length?`<p><b>📰 Notícias recentes</b></p>${l.map(n=>`<a class="rd-not" href="${esc(n.u)}" target="_blank" rel="noopener noreferrer">${esc(n.t)}<small>${esc(n.f)} · ${rdIso(n.d).slice(0,5)}</small></a>`).join('')}`:'';
@@ -1122,7 +1147,8 @@ function telaRadar(){
     ['🌎','Exterior e câmbio',rdCamForca(),`<p>Dólar a ${brl(RD.cam.v)} em ${RD.cam.data}: ${rdVar(RD.cam.d30)} em 30 dias e ${rdVar(RD.cam.d365)} em 12 meses.</p><p>Guerras, juros nos EUA e crises lá fora costumam subir o dólar e as taxas daqui de uma vez.</p><p class="m">A força mede o quanto o dólar andou.</p>`,'exterior'],
     ['🧾','Mudança de imposto',2,'<p>Desde 1º/1/2027, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os antigos seguem isentos até o vencimento.</p><p>Regras podem mudar de novo.</p>','imposto']];
   $('#iv').innerHTML=`<div class="rd">
-  <div class="card rd-atu"><b>🕒 ${RD.em?'Atualizado em '+quando(RD.em):'Dados guardados de '+RD.data}</b><div class="m">Focus de ${rdIso(RD.focusData)||RD.data} · Tesouro de ${RD.dataT} · juros do mercado (${RD.juros.fonte}) de ${RD.juros.data} · dólar de ${RD.cam.data} · dívida de ${RD.div.ref}.<br>Toque num risco para ver as notícias. Cenários e caminhos são hipóteses fixas.</div></div>
+  <div class="card rd-atu"><b>🕒 ${RD.em?'Atualizado em '+quando(RD.em):'Dados guardados de '+RD.data}</b><div class="m">Focus de ${rdIso(RD.focusData)||RD.data} · Tesouro de ${RD.dataT} · juros do mercado (${RD.juros.fonte}) de ${RD.juros.data} · dólar de ${RD.cam.data} · dívida de ${RD.div.ref}.<br>Toque num risco para ver as notícias. ${RD.an?'Análise escrita pelo Claude em '+rdAnEm()+'.':'Cenários e caminhos são hipóteses fixas.'}</div></div>
+  ${rdAnaliseCard()}
   ${rdAltCard()}
   <div class="card"><div class="rd-t"><b>Termômetro</b><small>${RD.vivo?'Selic e Focus em dia · Tesouro de '+RD.dataT.slice(0,5):'dados de '+RD.data}</small></div><div class="rd-gs">
     ${rdGauge(real/10,rdP(real,1),'Ganho real da Selic','real',true)}${rdGauge((RD.ip-RD.min)/(RD.max-RD.min),rdP(RD.ip),'IPCA+ vs. história','hist',true)}
@@ -1145,16 +1171,17 @@ function telaRadar(){
     <div class="rd-leg">${Object.entries(C.por).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<span><i style="background:${RD_CL[c][1]}"></i>${RD_CL[c][0]} <b>${v/C.t<.01?'<1':Math.round(v/C.t*100)}%</b></span>`).join('')}</div>
     ${alertas.map(([e,t,k])=>`<button type="button" class="rd-al" data-rad="${k}"><span>${e}</span>${esc(t)}<em>›</em></button>`).join('')}</div>
   <div class="card"><div class="rd-t"><b>Caminhos possíveis</b><small>toque para os detalhes</small></div>
-    ${RD_CAM.map(c=>`<button type="button" class="rd-cam" data-rad="c-${c.id}"><span class="rd-e">${c.e}</span><span><b>${c.n}</b><small>${c.r}</small></span><span class="rd-atr">${RD_ATR.map((a,i)=>`<span>${a}${rdPontos(c.d[i],i===1)}</span>`).join('')}</span></button>`).join('')}</div>
+    ${RD_CAM.map(c=>`<button type="button" class="rd-cam" data-rad="c-${c.id}"><span class="rd-e">${c.e}</span><span><b>${c.n}</b><small>${rdAn('caminhos',c.id,'resumo')?rdTx(rdAn('caminhos',c.id,'resumo')):c.r}</small></span><span class="rd-atr">${RD_ATR.map((a,i)=>`<span>${a}${rdPontos(c.d[i],i===1)}</span>`).join('')}</span></button>`).join('')}</div>
   <div class="m">Análise com dados públicos para você decidir. Não é recomendação de investimento, e cenários não são garantia. Taxas dos títulos: ${RD.dataT}; juros do mercado: ${RD.juros.data}.</div></div>`;
   const q=s=>$('#iv').querySelectorAll(s);
   q('[data-rsc]').forEach(b=>b.onclick=e=>{e.stopPropagation();rdSc=b.dataset.rsc;telaRadar()});
   q('[data-rh]').forEach(b=>b.onclick=e=>{e.stopPropagation();rdH=+b.dataset.rh;telaRadar()});
   q('[data-rad]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.rad, p=(t,h)=>rdDetalhe(t,h);
     if(/^a\d$/.test(k)){const x=rdAlternativas()[+k.slice(1)];return p(x.e+' '+x.n,x.d)}
-    if(/^r\d$/.test(k)){const r=RD_R[+k.slice(1)];return p(r[0]+' '+r[1],r[3]+rdNot(r[4]))}
+    if(/^r\d$/.test(k)){const r=RD_R[+k.slice(1)];return p(r[0]+' '+r[1],r[3]+(rdAn('riscos',r[4])?`<p><b>Leitura de ${rdAnEm()}:</b> ${rdTx(rdAn('riscos',r[4]))}</p>`:'')+rdNot(r[4]))}
     if(k[0]==='f'&&k.length<4){const f=F[+k.slice(1)];return p(f[2],`<p>${f[3]}</p><p>Puxa para: <b>${f[0]==='s'?'ficar na Selic':'travar taxa'}</b> · força ${f[1]} de 3.</p>${f[4]?rdNot(f[4]):''}`)}
-    if(k.startsWith('c-')){const c=RD_CAM.find(x=>x.id===k.slice(2));return p(c.e+' '+c.n,c.h)}
+    if(k.startsWith('c-')){const c=RD_CAM.find(x=>x.id===k.slice(2));return p(c.e+' '+c.n,rdCaminho(c))}
+    if(k==='an')return p('🧠 Leitura de '+rdAnEm(),rdAnaliseDet())
     const D={
       real:['Ganho real da Selic',`<p>${F[0][3]}</p><p>É antes do IR. A escala do ponteiro vai de 0 a 10%.</p>`],
       hist:['IPCA+ vs. história',`<p>${F[3][3]}</p><p>O ponteiro mostra onde a taxa de hoje está entre a mínima e a máxima.</p>`],
@@ -1162,7 +1189,7 @@ function telaRadar(){
       fiscal:['Risco nas contas públicas',`<p>${F[2][3]}</p><p>"Alto" é a partir de 75% do PIB. É um corte meu, não um índice oficial.</p>${rdNot('fiscal')}`],
       cabo:['Cabo de força',`<p>Cada sinal de mercado puxa para um lado, com força de 1 a 3. O nó mostra o resultado: ${fs} contra ${ft}.</p><p>A força muda conforme os números (ex.: ganho real da Selic, tamanho da queda prevista). Os pesos são um critério meu. O cabo olha só o mercado; o que vale para a sua carteira está nos alertas logo abaixo.</p>`],
       di:['Mercado x economistas',`<p><b>Mercado</b>: curva de juros (${RD.juros.fonte}, ${RD.juros.data}), a taxa média que investidores aceitam hoje até cada data.</p><p><b>Economistas</b>: média aproximada que calculei a partir da Selic prevista no Focus. Ele vai até 2029; para 2030 supus a continuação da queda.</p><p>Quando o mercado está acima, travar paga mais do que seria esperado. A diferença é o preço do risco.</p>`],
-      sim:['Como calculei a corrida',`<p>Valor líquido de IR e custódia, para R$ 100 mil aplicados hoje. Prefixado 2029 a ${rdP(RD.pre)}, IPCA+ 2032 a IPCA + ${rdP(RD.ip)}.</p><p>Se o prazo escolhido é menor que o do título, considero a venda pelo preço de mercado daquele cenário. Por isso o IPCA+ pode perder no estresse.</p>${Object.values(RD_SC).map(c=>`<p><b>${c.e} ${c.n}:</b> ${c.t}</p>`).join('')}`],
+      sim:['Como calculei a corrida',`<p>Valor líquido de IR e custódia, para R$ 100 mil aplicados hoje. Prefixado 2029 a ${rdP(RD.pre)}, IPCA+ 2032 a IPCA + ${rdP(RD.ip)}.</p><p>Se o prazo escolhido é menor que o do título, considero a venda pelo preço de mercado daquele cenário. Por isso o IPCA+ pode perder no estresse.</p>${Object.entries(RD_SC).map(([k,c])=>`<p><b>${c.e} ${c.n}:</b> ${rdAn('cenarios',k)?rdTx(rdAn('cenarios',k)):c.t}</p>`).join('')}`],
       renda:['🎢 Peso do Renda+',`<p>Estimativa sobre o saldo atual de ${inteiro(C.por.renda||0)}, como se fosse todo Renda+ 2030:</p><p>Se a taxa <b>subir 1 ponto</b>: cerca de <b class="neg">${inteiro((C.por.renda||0)*rdRendaVar(.01))}</b></p><p>Se a taxa <b>cair 1 ponto</b>: cerca de <b class="pos">+${inteiro((C.por.renda||0)*rdRendaVar(-.01))}</b></p><p>Só vira dinheiro se você vender antes. Levando até o fim, vale a taxa contratada e a renda mensal. O risco é precisar desse valor antes de 2030.</p>`],
       vence:[`⏰ Vencem em ${C.ano}`,`${C.vence.map(o=>`<p class="rd-lp"><span>${o.x.venc.split('-').reverse().join('/')} · ${esc(o.x.nome)} <small>${esc(o.x.inst)}</small></span><b>${inteiro(o.v)}</b></p>`).join('')}<p>Cada vencimento é um momento natural para escolher um caminho sem pagar para sair de outra aplicação. Alguns podem render mais que o Tesouro Selic até lá.</p>`],
       reserva:['🛟 Dinheiro à mão',`<p>Selic/CDI: ${inteiro(C.por.pos||0)}. Despesas mínimas de 2027: cerca de ${inteiro(mes)} por mês.</p><p>Inclui aplicações com data de vencimento, que nem sempre permitem resgate antes. Confira a liquidez de cada CDB.</p>`],
@@ -1193,6 +1220,10 @@ async function rdAtualiza(){
     if(d.ipca12?.v!==undefined)RD.ipca12=d.ipca12;
     if(d.noticias)RD.not=d.noticias;
     if(d.gerado)RD.em=Math.max(RD.em||0,Date.parse(d.gerado)||0);
+  }catch{}
+  try{
+    const a=await j(ANALISE+'?d='+Date.now());
+    if(/^\d{4}-\d\d-\d\d$/.test(a?.data)&&typeof a.resumo==='string'){RD.an=a;mudou=true}
   }catch{}
   try{
     const y=2027; // as projeções mostradas são destes anos
@@ -3911,5 +3942,5 @@ function lerConfig(txt){const o={};for(const[,k,v]of txt.matchAll(/["']?(\w+)["'
   }
   try{db=window.__DB||await firebase(cfg)}catch(e){main.textContent='Erro ao carregar o Firebase: '+e.message;return}
   db.iniciar(()=>{ if(!dlg.open&&!main.contains(document.activeElement?.matches('input,select')?document.activeElement:null))render(); else{ if(view==='plan')lista(); mesesTopo(); agendarEq(); } },
-    ()=>{usarTela(telaGeral);telaGuardada.innerHTML='';chavePlan=null;$('#add').hidden=true;$('#fora').hidden=true;saiConf();$('#conf').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
+    ()=>{usarTela(telaGeral);telaGuardada.innerHTML='';chavePlan=null;$('#add').hidden=true;$('#vai').hidden=true;$('#fora').hidden=true;saiConf();$('#conf').hidden=true;$('#menu').innerHTML='';main.innerHTML='<div class="card"><b>Controle de Gastos</b><p><button class="pri" id="lg">Entrar com Google</button></p></div>';$('#lg').onclick=db.entrar});
 })();
