@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.157';
+const VERSAO='1.158';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -974,13 +974,16 @@ function telaInvest(){
 }
 // ---------- radar: leitura do mercado (dados públicos). Informa e compara, não recomenda ----------
 const RD={data:'30/12/2026',selic:13.75,ipca:5.38,ipcaAno:'2027',focus:{2027:12.75,2028:11,2029:10.5},
-  di:[['fim de 2027',13.36],['fim de 2028',13.19],['fim de 2030',13.36]], pre:13.35, ip:7.35, renda:7.28, dataT:'30/12/2026', sem:7.35, media:6.15, min:1.74, max:10.89, vivo:false};
+  di:[['fim de 2027',13.36],['fim de 2028',13.19],['fim de 2030',13.36]], pre:13.35, ip:7.35, renda:7.28, dataT:'30/12/2026', sem:7.35, media:6.15, min:1.74, max:10.89, vivo:false,
+  juros:{data:'30/12/2026',fonte:'DI da B3'}, div:{v:83.61,ref:'11/2026'}, divF:{v:88.05}, cam:{v:5.6768,data:'31/12/2026',d30:1.94,d365:3.17}, ipca12:{v:4.82,ref:'11/2026'}, not:{}};
 let rdSc='queda', rdH=2, rdBuscou='';
 // data e hora de uma busca feita fora do portal
 const quando=d=>new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(', ',' às ');
 const rdIso=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):d||'';
 // arquivo público gerado em dias úteis pela rotina do repositório
 const MERCADO='https://raw.githubusercontent.com/painel-cg/app/dados/mercado.json';
+// curva de juros, indicadores e manchetes, atualizados pela mesma rotina
+const RADAR='https://raw.githubusercontent.com/painel-cg/app/dados/radar.json';
 const RD_SC={queda:{n:'Juros caem',e:'📉',s:[13.25,11.9,10.75,10.25,10],i:[5.4,4.1,4,3.8,3.8],pre:11,ip:6,t:'O que o mercado de economistas (Focus) espera: Selic perto de 10,5% em 2029 e inflação voltando para 4%.'},
   parado:{n:'Tudo parado',e:'⏸️',s:[13.75,13.75,13.75,13.75,13.75],i:[5.4,5,5,5,5],pre:13.35,ip:7.35,t:'Hipótese minha: Selic parada em 13,75% e inflação ao redor de 5%.'},
   estresse:{n:'Estresse',e:'⛈️',s:[15,15,13.5,13,12.5],i:[7,7.5,6.5,6,6],pre:16.5,ip:9,t:'Hipótese minha de crise fiscal: Selic volta a 15%, inflação perto de 7% e os títulos passam a pagar bem mais (o preço dos que você já tem cai).'}};
@@ -1023,15 +1026,24 @@ function rdGauge(p,val,rot,det,altoBom){
   const cor=['#17744b','#d6a93b','#c0392b'], c=altoBom?[...cor].reverse():cor, selo=(altoBom?['Fraco','Razoável','Bom']:['Bom','Atenção','Ruim'])[z];
   return `<button type="button" class="rd-g" data-rad="${det}"><svg viewBox="0 0 120 66" aria-hidden="true"><path d="M12 58A48 48 0 0 1 36 16.4" stroke="${c[0]}"/><path d="M36 16.4A48 48 0 0 1 84 16.4" stroke="${c[1]}"/><path d="M84 16.4A48 48 0 0 1 108 58" stroke="${c[2]}"/><line x1="60" y1="58" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/><circle cx="60" cy="58" r="4"/></svg><b>${val}</b><small>${rot}</small><span class="rd-selo" style="background:${c[z]};color:${c[z]==='#d6a93b'?'#222':'#fff'}">${selo}</span></button>`;
 }
+// textos e forças dos riscos saem dos números do dia; os cortes são um critério meu
+const rdDivForca=()=>RD.div.v>=85?5:RD.div.v>=75?4:RD.div.v>=65?3:2;
+const rdCamForca=()=>{const m=Math.max(Math.abs(RD.cam.d30),Math.abs(RD.cam.d365)/3);return m>=8?5:m>=5?4:m>=3?3:2};
+const rdVar=v=>(v>=0?'+':'−')+rdP(Math.abs(v),1);
+const rdDivida=()=>`A dívida bruta do governo estava em ${rdP(RD.div.v,1)} do PIB em ${RD.div.ref} (Banco Central)${RD.divF?.v?`, e os economistas do Focus esperam ${rdP(RD.divF.v,1)} no fim de 2027`:''}.`;
+function rdNot(tema){
+  const l=(RD.not?.[tema]||[]).filter(n=>/^https:\/\//.test(n.u));
+  return l.length?`<p><b>📰 Notícias recentes</b></p>${l.map(n=>`<a class="rd-not" href="${esc(n.u)}" target="_blank" rel="noopener noreferrer">${esc(n.t)}<small>${esc(n.f)} · ${rdIso(n.d).slice(0,5)}</small></a>`).join('')}`:'';
+}
 // cada sinal puxa para um lado; os pesos são um critério meu
 const rdForcas=()=>{const real=((1+RD.selic/100)/(1+RD.ipca/100)-1)*100, queda=RD.selic-RD.focus[2029];
   const premio=RD.di[1][1]-(RD.selic+RD.focus[2027]*2+RD.focus[2028]*2+RD.focus[2029])/6; // mercado x previsão
   return[['s',real>=7?3:real>=5?2:1,'💰 Selic paga muito',`A Selic (${rdP(RD.selic)}) menos a inflação esperada (${rdP(RD.ipca)}) dá cerca de ${rdP(real,1)} de ganho real, sem sobe e desce.`],
     ['s',RD.ipca>=5?2:1,'🔥 Inflação alta',`A expectativa para ${RD.ipcaAno} está em ${rdP(RD.ipca)} e vinha sendo revisada para cima. Se o Banco Central precisar subir os juros, a Selic acompanha e o prefixado fica para trás.`],
-    ['s',2,'🏛️ Contas públicas',`A dívida bruta estava em 83,7% do PIB em out/26 e a IFI projeta 86,4% em 2027. Se a confiança piorar, as taxas sobem e o preço de IPCA+ e prefixado cai.`],
+    ['s',RD.div.v>=75?2:1,'🏛️ Contas públicas',`${rdDivida()} Se a confiança piorar, as taxas sobem e o preço de IPCA+ e prefixado cai.`,'fiscal'],
     ['t',RD.ip>=7?3:RD.ip>=6?2:1,'📈 IPCA+ acima da média',`O IPCA+ paga perto de ${rdP(RD.ip)} além da inflação. A média desde 2005 é ${rdP(RD.media)} (mínima ${rdP(RD.min)}, máxima ${rdP(RD.max)}). Está acima da média, mas já esteve bem mais alto.`],
     ['t',queda>=3?3:queda>=1.5?2:1,'📉 Queda prevista',`Os economistas esperam a Selic em ${rdP(RD.focus[2027])} no fim de 2027 e ${rdP(RD.focus[2029])} em 2029, ${rdP(queda,2).replace('%',' ponto(s)')} abaixo de hoje. Quem trava a taxa agora não perde com essa queda.`],
-    ['t',premio>=1?2:1,'🏦 Mercado paga prêmio',`Os juros futuros (DI) estão acima do que a previsão dos economistas indica. Quem trava recebe esse prêmio; ele existe porque há risco de a previsão errar.`]]};
+    ['t',premio>=1?2:1,'🏦 Mercado paga prêmio',premio>0?`A curva de juros do mercado (${RD.juros.fonte}) está acima do que a previsão dos economistas indica. Quem trava recebe esse prêmio; ele existe porque há risco de a previsão errar.`:'A curva de juros do mercado não está acima da previsão dos economistas: hoje não há prêmio extra para quem trava.','juros']]};
 // alternativas diante do cenário: lado bom e porém de cada uma, em ordem de prazo e sem indicar compra
 function rdConta(tipo,tx,anos){
   const f=RD.focus, deg=[RD.selic,f[2027],f[2028],f[2029],f[2029]-.25];
@@ -1103,18 +1115,18 @@ function telaRadar(){
     ['🎯',`Aposentadoria: ${st[1]}`,'plano']].filter(Boolean);
   const queda=RD.selic-RD.focus[2029], peso=rp+(C.por.ipca||0)/C.t;
   const RD_R=[
-    ['🏛️','Contas públicas',4,'<p>A dívida bruta estava em 83,7% do PIB em out/26 e a IFI projeta 86,4% em 2027.</p><p><b>Se piorar:</b> juros e dólar sobem, e o preço de IPCA+, prefixado e Renda+ cai. A Selic acompanha a alta.</p>'],
-    ['🎢','Preço dos seus títulos oscilar',peso>.5?5:peso>.25?4:peso>.1?2:1,`<p>IPCA+ e Renda+ somam ${Math.round(peso*100)}% da carteira. Eles sobem e descem todo dia.</p><p>Só vira perda se vender antes do vencimento. Veja a simulação em "Sua carteira hoje".</p>`],
-    ['📉','Juros caírem e a renda encolher',queda>=3?4:queda>=1.5?3:2,`<p>A previsão é de Selic em ${rdP(RD.focus[2029])} em 2029. Quem está só em Selic/CDI passa a receber menos, e o que vencer será reaplicado a taxas menores.</p>`],
-    ['🔥','Inflação',RD.ipca>=5?4:RD.ipca>=4?3:2,`<p>Expectativa de ${rdP(RD.ipca)} em ${RD.ipcaAno}, acima da meta de 3%.</p><p><b>Protege:</b> IPCA+ e Renda+. <b>Sofre:</b> prefixado.</p>`],
-    ['🌎','Exterior e câmbio',3,'<p>Guerras, juros nos EUA e crises lá fora costumam subir o dólar e as taxas daqui de uma vez.</p><p>A força 3 é uma leitura minha.</p>'],
-    ['🧾','Mudança de imposto',2,'<p>Desde 1º/1/2027, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os antigos seguem isentos até o vencimento.</p><p>Regras podem mudar de novo.</p>']];
+    ['🏛️','Contas públicas',rdDivForca(),`<p>${rdDivida()}</p><p><b>Se piorar:</b> juros e dólar sobem, e o preço de IPCA+, prefixado e Renda+ cai. A Selic acompanha a alta.</p><p class="m">Força: 5 a partir de 85% do PIB, 4 a partir de 75%.</p>`,'fiscal'],
+    ['🎢','Preço dos seus títulos oscilar',peso>.5?5:peso>.25?4:peso>.1?2:1,`<p>IPCA+ e Renda+ somam ${Math.round(peso*100)}% da carteira. Eles sobem e descem todo dia.</p><p>Só vira perda se vender antes do vencimento. Veja a simulação em "Sua carteira hoje".</p>`,'precos'],
+    ['📉','Juros caírem e a renda encolher',queda>=3?4:queda>=1.5?3:2,`<p>A previsão é de Selic em ${rdP(RD.focus[2029])} em 2029. Quem está só em Selic/CDI passa a receber menos, e o que vencer será reaplicado a taxas menores.</p>`,'juros'],
+    ['🔥','Inflação',RD.ipca>=5?4:RD.ipca>=4?3:2,`<p>Expectativa de ${rdP(RD.ipca)} em ${RD.ipcaAno}${RD.ipca>3?', acima':''} da meta de 3%. Nos 12 meses até ${RD.ipca12.ref}: ${rdP(RD.ipca12.v)}.</p><p><b>Protege:</b> IPCA+ e Renda+. <b>Sofre:</b> prefixado.</p>`,'inflacao'],
+    ['🌎','Exterior e câmbio',rdCamForca(),`<p>Dólar a ${brl(RD.cam.v)} em ${RD.cam.data}: ${rdVar(RD.cam.d30)} em 30 dias e ${rdVar(RD.cam.d365)} em 12 meses.</p><p>Guerras, juros nos EUA e crises lá fora costumam subir o dólar e as taxas daqui de uma vez.</p><p class="m">A força mede o quanto o dólar andou.</p>`,'exterior'],
+    ['🧾','Mudança de imposto',2,'<p>Desde 1º/1/2027, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os antigos seguem isentos até o vencimento.</p><p>Regras podem mudar de novo.</p>','imposto']];
   $('#iv').innerHTML=`<div class="rd">
-  <div class="card rd-atu"><b>🕒 ${RD.em?'Atualizado em '+quando(RD.em):'Dados guardados de '+RD.data}</b><div class="m">Focus de ${rdIso(RD.focusData)||RD.data} · títulos do Tesouro de ${RD.dataT}.<br>Fixos, sem atualização automática: juros futuros (${RD.data}) e textos de risco (01/01/2027).</div></div>
+  <div class="card rd-atu"><b>🕒 ${RD.em?'Atualizado em '+quando(RD.em):'Dados guardados de '+RD.data}</b><div class="m">Focus de ${rdIso(RD.focusData)||RD.data} · Tesouro de ${RD.dataT} · juros do mercado (${RD.juros.fonte}) de ${RD.juros.data} · dólar de ${RD.cam.data} · dívida de ${RD.div.ref}.<br>Toque num risco para ver as notícias. Cenários e caminhos são hipóteses fixas.</div></div>
   ${rdAltCard()}
   <div class="card"><div class="rd-t"><b>Termômetro</b><small>${RD.vivo?'Selic e Focus em dia · Tesouro de '+RD.dataT.slice(0,5):'dados de '+RD.data}</small></div><div class="rd-gs">
     ${rdGauge(real/10,rdP(real,1),'Ganho real da Selic','real',true)}${rdGauge((RD.ip-RD.min)/(RD.max-RD.min),rdP(RD.ip),'IPCA+ vs. história','hist',true)}
-    ${rdGauge((RD.selic-RD.focus[2029])/6,'−'+(RD.selic-RD.focus[2029]).toLocaleString('pt-BR'),'Queda prevista da Selic','queda')}${rdGauge(.78,'Alto','Risco nas contas públicas','fiscal')}</div><div class="rd-legc"><span><i style="background:#17744b"></i>bom para o seu dinheiro</span><span><i style="background:#d6a93b"></i>no meio</span><span><i style="background:#c0392b"></i>ruim</span></div></div>
+    ${rdGauge((RD.selic-RD.focus[2029])/6,'−'+(RD.selic-RD.focus[2029]).toLocaleString('pt-BR'),'Queda prevista da Selic','queda')}${rdGauge((RD.div.v-50)/43,RD.div.v>=75?'Alto':RD.div.v>=65?'Médio':'Baixo','Risco nas contas públicas','fiscal')}</div><div class="rd-legc"><span><i style="background:#17744b"></i>bom para o seu dinheiro</span><span><i style="background:#d6a93b"></i>no meio</span><span><i style="background:#c0392b"></i>ruim</span></div></div>
   <div class="card"><div class="rd-t"><b>Cabo de força</b><small>toque para ver o porquê</small></div>
     <div class="rd-cabo"><span>🛟 Ficar na Selic</span><span>Travar taxa 🔒</span></div>
     <button type="button" class="rd-corda" data-rad="cabo"><i style="width:${fs/(fs+ft)*100}%"></i><b style="left:${fs/(fs+ft)*100}%">🪢</b></button>
@@ -1134,22 +1146,22 @@ function telaRadar(){
     ${alertas.map(([e,t,k])=>`<button type="button" class="rd-al" data-rad="${k}"><span>${e}</span>${esc(t)}<em>›</em></button>`).join('')}</div>
   <div class="card"><div class="rd-t"><b>Caminhos possíveis</b><small>toque para os detalhes</small></div>
     ${RD_CAM.map(c=>`<button type="button" class="rd-cam" data-rad="c-${c.id}"><span class="rd-e">${c.e}</span><span><b>${c.n}</b><small>${c.r}</small></span><span class="rd-atr">${RD_ATR.map((a,i)=>`<span>${a}${rdPontos(c.d[i],i===1)}</span>`).join('')}</span></button>`).join('')}</div>
-  <div class="m">Análise com dados públicos para você decidir. Não é recomendação de investimento, e cenários não são garantia. Taxas dos títulos: ${RD.dataT}; juros futuros: ${RD.data}.</div></div>`;
+  <div class="m">Análise com dados públicos para você decidir. Não é recomendação de investimento, e cenários não são garantia. Taxas dos títulos: ${RD.dataT}; juros do mercado: ${RD.juros.data}.</div></div>`;
   const q=s=>$('#iv').querySelectorAll(s);
   q('[data-rsc]').forEach(b=>b.onclick=e=>{e.stopPropagation();rdSc=b.dataset.rsc;telaRadar()});
   q('[data-rh]').forEach(b=>b.onclick=e=>{e.stopPropagation();rdH=+b.dataset.rh;telaRadar()});
   q('[data-rad]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.rad, p=(t,h)=>rdDetalhe(t,h);
     if(/^a\d$/.test(k)){const x=rdAlternativas()[+k.slice(1)];return p(x.e+' '+x.n,x.d)}
-    if(/^r\d$/.test(k)){const r=RD_R[+k.slice(1)];return p(r[0]+' '+r[1],r[3])}
-    if(k[0]==='f'&&k.length<4){const f=F[+k.slice(1)];return p(f[2],`<p>${f[3]}</p><p>Puxa para: <b>${f[0]==='s'?'ficar na Selic':'travar taxa'}</b> · força ${f[1]} de 3.</p>`)}
+    if(/^r\d$/.test(k)){const r=RD_R[+k.slice(1)];return p(r[0]+' '+r[1],r[3]+rdNot(r[4]))}
+    if(k[0]==='f'&&k.length<4){const f=F[+k.slice(1)];return p(f[2],`<p>${f[3]}</p><p>Puxa para: <b>${f[0]==='s'?'ficar na Selic':'travar taxa'}</b> · força ${f[1]} de 3.</p>${f[4]?rdNot(f[4]):''}`)}
     if(k.startsWith('c-')){const c=RD_CAM.find(x=>x.id===k.slice(2));return p(c.e+' '+c.n,c.h)}
     const D={
       real:['Ganho real da Selic',`<p>${F[0][3]}</p><p>É antes do IR. A escala do ponteiro vai de 0 a 10%.</p>`],
       hist:['IPCA+ vs. história',`<p>${F[3][3]}</p><p>O ponteiro mostra onde a taxa de hoje está entre a mínima e a máxima.</p>`],
       queda:['Queda prevista da Selic',`<p>${F[4][3]}</p><p>Previsões de juros erram com frequência. Use como direção, não como promessa.</p><p>A cor olha para quem está na Selic, porque a renda diminui. Para quem trava a taxa antes, a queda joga a favor.</p>`],
-      fiscal:['Risco nas contas públicas',`<p>${F[2][3]}</p><p>A classificação "Alto" é uma leitura minha, não um índice oficial.</p>`],
+      fiscal:['Risco nas contas públicas',`<p>${F[2][3]}</p><p>"Alto" é a partir de 75% do PIB. É um corte meu, não um índice oficial.</p>${rdNot('fiscal')}`],
       cabo:['Cabo de força',`<p>Cada sinal de mercado puxa para um lado, com força de 1 a 3. O nó mostra o resultado: ${fs} contra ${ft}.</p><p>A força muda conforme os números (ex.: ganho real da Selic, tamanho da queda prevista). Os pesos são um critério meu. O cabo olha só o mercado; o que vale para a sua carteira está nos alertas logo abaixo.</p>`],
-      di:['Mercado x economistas',`<p><b>Mercado</b>: juros futuros (DI da B3), a taxa média que investidores aceitam hoje para cada prazo.</p><p><b>Economistas</b>: média aproximada que calculei a partir da Selic prevista no Focus. Ele vai até 2029; para 2030 supus a continuação da queda.</p><p>Quando o mercado está acima, travar paga mais do que seria esperado. A diferença é o preço do risco.</p>`],
+      di:['Mercado x economistas',`<p><b>Mercado</b>: curva de juros (${RD.juros.fonte}, ${RD.juros.data}), a taxa média que investidores aceitam hoje até cada data.</p><p><b>Economistas</b>: média aproximada que calculei a partir da Selic prevista no Focus. Ele vai até 2029; para 2030 supus a continuação da queda.</p><p>Quando o mercado está acima, travar paga mais do que seria esperado. A diferença é o preço do risco.</p>`],
       sim:['Como calculei a corrida',`<p>Valor líquido de IR e custódia, para R$ 100 mil aplicados hoje. Prefixado 2029 a ${rdP(RD.pre)}, IPCA+ 2032 a IPCA + ${rdP(RD.ip)}.</p><p>Se o prazo escolhido é menor que o do título, considero a venda pelo preço de mercado daquele cenário. Por isso o IPCA+ pode perder no estresse.</p>${Object.values(RD_SC).map(c=>`<p><b>${c.e} ${c.n}:</b> ${c.t}</p>`).join('')}`],
       renda:['🎢 Peso do Renda+',`<p>Estimativa sobre o saldo atual de ${inteiro(C.por.renda||0)}, como se fosse todo Renda+ 2030:</p><p>Se a taxa <b>subir 1 ponto</b>: cerca de <b class="neg">${inteiro((C.por.renda||0)*rdRendaVar(.01))}</b></p><p>Se a taxa <b>cair 1 ponto</b>: cerca de <b class="pos">+${inteiro((C.por.renda||0)*rdRendaVar(-.01))}</b></p><p>Só vira dinheiro se você vender antes. Levando até o fim, vale a taxa contratada e a renda mensal. O risco é precisar desse valor antes de 2030.</p>`],
       vence:[`⏰ Vencem em ${C.ano}`,`${C.vence.map(o=>`<p class="rd-lp"><span>${o.x.venc.split('-').reverse().join('/')} · ${esc(o.x.nome)} <small>${esc(o.x.inst)}</small></span><b>${inteiro(o.v)}</b></p>`).join('')}<p>Cada vencimento é um momento natural para escolher um caminho sem pagar para sair de outra aplicação. Alguns podem render mais que o Tesouro Selic até lá.</p>`],
@@ -1171,6 +1183,16 @@ async function rdAtualiza(){
     if(mudou&&t.data)RD.dataT=t.data;
     if(m.selic?.v>0&&f.ipca>0){Object.assign(RD,{selic:m.selic.v,ipca:f.ipca,vivo:true});RD.focus={2027:f[2027],2028:f[2028],2029:f[2029]};RD.focusData=f.data;mudou=true}
     if(mudou&&m.gerado)RD.em=Math.max(RD.em||0,Date.parse(m.gerado)||0);
+  }catch{}
+  try{
+    const d=await j(RADAR+'?d='+Date.now()), c=d.juros;
+    if(c?.['2027']>0&&c['2028']>0&&c['2030']>0){RD.di=[['fim de 2027',c['2027']],['fim de 2028',c['2028']],['fim de 2030',c['2030']]];RD.juros={data:c.data,fonte:c.fonte};mudou=true}
+    if(d.divida?.v>0){RD.div=d.divida;mudou=true}
+    if(d.divida_focus?.v>0)RD.divF=d.divida_focus;
+    if(d.cambio?.v>0)RD.cam=d.cambio;
+    if(d.ipca12?.v!==undefined)RD.ipca12=d.ipca12;
+    if(d.noticias)RD.not=d.noticias;
+    if(d.gerado)RD.em=Math.max(RD.em||0,Date.parse(d.gerado)||0);
   }catch{}
   try{
     const y=2027; // as projeções mostradas são destes anos
