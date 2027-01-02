@@ -23,7 +23,7 @@
    "resumo": "Selic para o curto prazo e um vencimento para cada gasto futuro.",
    "porque": "O Prefixado 2029 está perto de {pre}. Casar o vencimento com a data do gasto trava a taxa sem depender do preço no meio do caminho.",
    "risco": "Se a Selic ficar alta por mais tempo que o esperado, o prefixado pode render menos que ela. Sair antes do prazo pode dar perda.",
-   "extra": "LCI e LCA novas passaram a pagar 5% de IR em 2027; vale comparar sempre o valor líquido, já descontado o imposto."
+   "extra": "LCI e LCA emitidas a partir de 2027 pagam 5% de IR; vale comparar sempre o valor líquido, já descontado o imposto."
   },
   "trava": {
    "resumo": "Um pedaço de longo prazo protegido da inflação.",
@@ -50,13 +50,14 @@
   "juros": "O risco de queda rápida diminuiu: o Copom sinalizou juros altos por mais tempo. A redução esperada para os próximos anos continua gradual.",
   "inflacao": "As expectativas para 2027 estão acima do teto da meta. É o que segura a Selic alta e favorece quem tem proteção contra a inflação.",
   "exterior": "O banco central americano vê pelo menos mais duas altas em 2027. Juros maiores lá costumam puxar o dólar e as taxas daqui.",
-  "imposto": "Desde 1º de janeiro, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os comprados antes continuam isentos até o vencimento."
+  "imposto": "LCI, LCA, CRI e CRA emitidos desde 1º de janeiro pagam 5% de IR sobre o rendimento. Os emitidos até o fim de 2026 seguem isentos até o vencimento."
  },
  "fontes": [
   {"t": "Ata do Copom indica que Selic não vai voltar a cair nem tão cedo (Investidor10, 15/12)", "u": "https://investidor10.com.br/noticias/ata-do-copom-indica-que-selic-nao-vai-voltar-a-cair-nem-tao-cedo-entenda-124487/"},
   {"t": "Boletim Focus de 28/12: inflação e Selic (Exame)", "u": "https://exame.com/economia/boletim-focus-mercado-eleva-previsao-de-inflacao-de-2026-para-521/"},
   {"t": "Fed vê mais altas de juros nos EUA (SpaceMoney)", "u": "https://www.spacemoney.com.br/economia/macroeconomia/ata-fed-juros-eua-2027/"},
   {"t": "Dívida pública sobe a 83,6% do PIB em novembro (Exame)", "u": "https://exame.com/economia/divida-publica-sobe-a-836-do-pib-em-novembro-maior-nivel-desde-2021/"},
-  {"t": "Taxas do Tesouro Direto no último pregão de 2026 (SpaceMoney)", "u": "https://www.spacemoney.com.br/investimentos/renda-fixa/tesouro-direto/tesouro-direto-prefixado-cai-ultimo-pregao-2026/"}
+  {"t": "Taxas do Tesouro Direto no último pregão de 2026 (SpaceMoney)", "u": "https://www.spacemoney.com.br/investimentos/renda-fixa/tesouro-direto/tesouro-direto-prefixado-cai-ultimo-pregao-2026/"},
+  {"t": "LCI, LCA, CRI, CRA e LIG passam a pagar 5% de IR em 2027 (Misto Brasil, 1/1)", "u": "https://mistobrasil.com/2027/01/01/lci-lca-cri-cra-e-lig-terao-ir-de-5-a-partir-de-2027/"}
  ]
 }
