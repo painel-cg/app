@@ -1,0 +1,62 @@
+{
+ "data": "2027-01-02",
+ "resumo": "Juros altos e parados: a Selic está em {selic}, a inflação esperada subiu e as contas públicas seguem pressionadas. Corte de juros ficou para depois.",
+ "pontos": [
+  "O Copom manteve a Selic em dezembro e a ata falou em juros altos por mais tempo. A próxima decisão sai em 27 de janeiro.",
+  "No último Focus de 2026, os economistas esperavam inflação de {ipca} em 2027 e Selic de 12,75% no fim do ano.",
+  "Nos EUA, o banco central subiu os juros em dezembro e sinalizou novas altas em 2027, o que tende a sustentar o dólar.",
+  "A dívida bruta chegou a 83,6% do PIB em novembro, o maior nível desde 2021. É o que mais pode mexer com as taxas longas."
+ ],
+ "cenarios": {
+  "queda": "O que o Focus espera: Selic caindo devagar, ainda em dois dígitos até 2029, e inflação voltando para perto de 4%.",
+  "parado": "Hipótese: a Selic fica em {selic} e a inflação ronda 5%. Conversa com o tom atual do Copom, de juros altos por mais tempo.",
+  "estresse": "Hipótese de crise fiscal: Selic volta a 15%, inflação perto de 7% e os títulos já comprados perdem preço para acompanhar taxas maiores."
+ },
+ "caminhos": {
+  "fica": {
+   "resumo": "Tudo no Tesouro Selic: dinheiro à mão enquanto o juro segue alto.",
+   "porque": "Com a Selic em {selic} e inflação esperada de {ipca}, o ganho acima da inflação é grande, quase sem oscilação. O Copom não indicou corte próximo.",
+   "risco": "Quando os cortes vierem, o rendimento cai junto. As taxas que hoje dá para travar podem não estar mais disponíveis.",
+   "extra": "Ganha se os juros ficarem altos ou subirem, como no cenário de estresse."
+  },
+  "escada": {
+   "resumo": "Selic para o curto prazo e um vencimento para cada gasto futuro.",
+   "porque": "O Prefixado 2029 está perto de {pre}. Casar o vencimento com a data do gasto trava a taxa sem depender do preço no meio do caminho.",
+   "risco": "Se a Selic ficar alta por mais tempo que o esperado, o prefixado pode render menos que ela. Sair antes do prazo pode dar perda.",
+   "extra": "LCI e LCA novas passaram a pagar 5% de IR em 2027; vale comparar sempre o valor líquido, já descontado o imposto."
+  },
+  "trava": {
+   "resumo": "Um pedaço de longo prazo protegido da inflação.",
+   "porque": "O IPCA+ 2032 paga perto de {ip} acima da inflação, e a inflação esperada vem sendo revisada para cima.",
+   "risco": "O preço balança muito, sobretudo com notícia fiscal ruim ou juros subindo nos EUA. Vender antes do vencimento pode dar prejuízo.",
+   "extra": "Serve para dinheiro sem data para sair antes de 2032."
+  },
+  "aos": {
+   "resumo": "Mudar em parcelas, sem tentar acertar o melhor dia.",
+   "porque": "Há duas forças opostas: a queda esperada dos juros e o risco fiscal, que pode elevar as taxas. Dividir a troca reduz o arrependimento.",
+   "risco": "Se as taxas só caírem a partir de agora, as últimas parcelas pegam condição pior que a primeira.",
+   "extra": "As reuniões do Copom, a próxima em 26 e 27 de janeiro, são bons momentos para revisar."
+  },
+  "fora": {
+   "resumo": "Dólar como proteção contra crise local e para viagens.",
+   "porque": "Numa piora fiscal o dólar costuma subir e compensar parte das perdas aqui. Com os EUA subindo juros, a moeda tende a ficar firme.",
+   "risco": "O câmbio oscila muito e o juro lá fora é bem menor que o daqui. O Focus de dezembro via o dólar um pouco mais baixo no fim de 2027.",
+   "extra": "Faz mais sentido para despesas que serão em moeda estrangeira."
+  }
+ },
+ "riscos": {
+  "fiscal": "A dívida subiu mais de 5 pontos do PIB em 2026 e o Tesouro piorou as projeções. Enquanto não houver sinal de ajuste, as taxas longas seguem sensíveis a cada anúncio.",
+  "precos": "Os títulos longos oscilaram bastante no fim de dezembro, em poucos dias. Isso só vira perda para quem vende antes do vencimento.",
+  "juros": "O risco de queda rápida diminuiu: o Copom sinalizou juros altos por mais tempo. A redução esperada para os próximos anos continua gradual.",
+  "inflacao": "As expectativas para 2027 estão acima do teto da meta. É o que segura a Selic alta e favorece quem tem proteção contra a inflação.",
+  "exterior": "O banco central americano vê pelo menos mais duas altas em 2027. Juros maiores lá costumam puxar o dólar e as taxas daqui.",
+  "imposto": "Desde 1º de janeiro, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os comprados antes continuam isentos até o vencimento."
+ },
+ "fontes": [
+  {"t": "Ata do Copom indica que Selic não vai voltar a cair nem tão cedo (Investidor10, 15/12)", "u": "https://investidor10.com.br/noticias/ata-do-copom-indica-que-selic-nao-vai-voltar-a-cair-nem-tao-cedo-entenda-124487/"},
+  {"t": "Boletim Focus de 28/12: inflação e Selic (Exame)", "u": "https://exame.com/economia/boletim-focus-mercado-eleva-previsao-de-inflacao-de-2026-para-521/"},
+  {"t": "Fed vê mais altas de juros nos EUA (SpaceMoney)", "u": "https://www.spacemoney.com.br/economia/macroeconomia/ata-fed-juros-eua-2027/"},
+  {"t": "Dívida pública sobe a 83,6% do PIB em novembro (Exame)", "u": "https://exame.com/economia/divida-publica-sobe-a-836-do-pib-em-novembro-maior-nivel-desde-2021/"},
+  {"t": "Taxas do Tesouro Direto no último pregão de 2026 (SpaceMoney)", "u": "https://www.spacemoney.com.br/investimentos/renda-fixa/tesouro-direto/tesouro-direto-prefixado-cai-ultimo-pregao-2026/"}
+ ]
+}
