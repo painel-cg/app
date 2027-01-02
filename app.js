@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.150';
+const VERSAO='1.151';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -97,7 +97,7 @@ const CORES={'Condomínio':'#8e44ad','Moradia':'#2f6fd6','Carro e transporte':'#
 const cor=c=>S.cfg.categorias.find(k=>k.nome===c)?.cor||CORES[c]||'#a0a0a0';
 const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Prestação de contas'};
 // um grupo por ano com lançamentos; anos encerrados ficam recolhidos
-const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
+const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['dolar','Dólar nos cartões'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
 const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;if(m[2]==='fechar')return view==='fechar'&&fecharDe===+m[1];return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
@@ -120,7 +120,7 @@ function htmlMenu(){
   return topo+(2026<hoje?'':g2026)+atuais.map(grupo).join('')+(antigos?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${antigos}</details>`:'')
     +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
-const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',fechar:'Fechar ano '+fecharDe,config:'Ajustes'})[v];
+const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',dolar:'Dólar nos cartões',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',fechar:'Fechar ano '+fecharDe,config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
 let posicionou=false;
 function mesesTopo(){
@@ -240,7 +240,7 @@ function render(){
   montaMenu();
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,dolar:telaDolar,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
@@ -1647,17 +1647,89 @@ function telaViagem(){
   $('#vesc').onclick=e=>{e.stopPropagation();escolherViagem()};
 }
 // séries do Banco Central: 1 = dólar venda, 21619 = euro venda
-async function atualizarCotacoes(botao){
-  botao.disabled=true;botao.textContent='Buscando...';
+async function atualizarCotacoes(botao,calado){
+  if(botao){botao.disabled=true;botao.textContent='Buscando...'}
   try{
     const [usd,eur]=await Promise.all([1,21619].map(async s=>{
       const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${s}/dados/ultimos/1?formato=json`,{signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw 0; const [d]=await r.json(), v=+d.valor; if(!(v>0))throw 0; return{v,data:d.data}}));
-    const antes={...S.viagem.cot}, antesData=S.viagem.cotData;
-    S.viagem.cot={USD:r2(usd.v),EUR:r2(eur.v)}; S.viagem.cotData=usd.data===eur.data?usd.data:'US$ '+usd.data+' · € '+eur.data;
-    gravarViagem();if(view==='viagem')telaViagem();
-    aviso('US$ '+nf(S.viagem.cot.USD)+' · € '+nf(S.viagem.cot.EUR),()=>{S.viagem.cot=antes;S.viagem.cotData=antesData;gravarViagem();telaViagem()});
-  }catch{botao.disabled=false;botao.textContent='Atualizar cotações';avisar('Não consegui buscar as cotações agora. Você pode digitar os valores nos campos.')}
+    const antes={...S.viagem.cot}, antesData=S.viagem.cotData, antesPtax=S.viagem.ptax;
+    const cot={USD:r2(usd.v),EUR:r2(eur.v)}, data=usd.data===eur.data?usd.data:'US$ '+usd.data+' · € '+eur.data;
+    if(calado&&cot.USD===antes.USD&&cot.EUR===antes.EUR&&data===antesData&&antesPtax===usd.v)return;
+    S.viagem.cot=cot; S.viagem.cotData=data; S.viagem.ptax=usd.v;
+    gravarViagem();if(view==='viagem')telaViagem();if(view==='dolar')telaDolar();
+    if(!calado)aviso('US$ '+nf(cot.USD)+' · € '+nf(cot.EUR),()=>{S.viagem.cot=antes;S.viagem.cotData=antesData;if(antesPtax)S.viagem.ptax=antesPtax;else delete S.viagem.ptax;gravarViagem();view==='dolar'?telaDolar():telaViagem()});
+  }catch{if(calado)return; if(botao){botao.disabled=false;botao.textContent='Atualizar cotações'}avisar('Não consegui buscar as cotações agora. Você pode digitar o valor no campo.')}
+}
+// ---------- dólar nos cartões e pré-pagos ----------
+// spread e IOF de partida: valores públicos consultados em 01/01/2027; cada linha pode ser ajustada
+const DC_IOF=3.5, DC_IOF_INV=1.1;
+const DC_CARTOES=[
+  {k:'nubank',re:/nubank/i,s:3.5,i:0,op:[3.5,4],obs:'Considerado o Ultravioleta: spread de 3,5% e IOF devolvido. No Nubank comum é 4% e o IOF de 3,5% é cobrado: ajuste abaixo se for o seu caso.'},
+  {k:'btg',re:/btg/i,s:6,i:0,op:[5.5,6],obs:'Fontes citam de 5,5% a 6% de spread. O IOF é devolvido em campanha sem data para acabar.'},
+  {k:'latam',re:/latam|ita[uú]/i,s:5.5,i:3.5,op:[4.5,5.5],obs:'Itaú: 5,5% de spread na maioria das fontes (uma cita 4,5% no Black). IOF cobrado.'},
+  {k:'mercado',re:/mercado/i,s:0,i:3.5,op:[0],obs:'Mercado Pago anunciou spread zero no cartão em 2025. IOF cobrado.'},
+  {k:'nomadcc',re:/nomad/i,s:4,i:3.5,op:[4],obs:'Cartão de crédito Nomad: 4% de spread mais IOF.'}];
+const DC_CONTAS=[
+  {k:'nomad',re:/nomad/i,s:2,i:3.5,ii:1.1,op:[2,1.9,1.7,1.4,1],obs:'A taxa cai conforme o nível no Nomad Pass: 2% (nível 1) até 1% (nível 5). Escolha o seu.'},
+  {k:'wise',re:/wise/i,s:0.78,i:3.5,ii:1.1,op:[0.78],obs:'Tarifa a partir de 0,78%, variando com o valor e a forma de pagamento.'},
+  {k:'arq',re:/\barq\b/i,s:0.5,i:0,ii:0,op:[0.5],obs:'Custo total de 0,5% informado pela própria empresa. O saldo é dólar digital (stablecoin), não dólar em conta de banco.'}];
+let dcBase=100, dcBuscou=false, dcAberto=null;
+const dcRate=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});
+const dcPct=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+function dcLinhas(){
+  const linhas=[], vistos={};
+  for(const m of S.cfg.meios||[]){
+    if(!/\bcc\b|cart[aã]o/i.test(m.nome)||/n[aã]o definido/i.test(m.nome))continue;
+    const c=DC_CARTOES.find(c=>c.re.test(m.nome))||{k:'outro-'+m.id,s:5,i:3.5,op:[4,5,6],obs:'Não conheço o spread deste cartão: informe abaixo.',nome:m.nome};
+    if(vistos[c.k])vistos[c.k].nomes.push(m.nome);else linhas.push(vistos[c.k]={...c,tipo:'crédito',nomes:[m.nome]});
+  }
+  for(const m of S.viagem.moedas||[]){
+    if(m.moeda!=='USD'||/cash|esp[eé]cie|dinheiro/i.test(m.nome))continue;
+    const c=DC_CONTAS.find(c=>c.re.test(m.nome));
+    if(c&&!vistos['pre'+c.k])linhas.push(vistos['pre'+c.k]={...c,tipo:'pré-pago',nomes:[m.nome]});
+  }
+  return linhas.map(l=>({...l,...(S.viagem.taxas?.[l.k]||{})}));
+}
+function telaDolar(){
+  const V=S.viagem;
+  if(!V){main.innerHTML='<div class="card"><b>Dólar nos cartões</b><div class="m">Sem dados.</div></div>';return}
+  const usd=V.ptax&&r2(V.ptax)===V.cot.USD?V.ptax:V.cot.USD;
+  const custo=(s,i)=>r2(dcBase*usd*(1+s/100)*(1+i/100));
+  const linhas=dcLinhas().map(l=>({...l,total:custo(l.s,l.i)})).sort((a,b)=>a.total-b.total);
+  const min=linhas[0]?.total||0, max=linhas.at(-1)?.total||1, base=r2(dcBase*usd);
+  const nomeDe=l=>l.nomes.length>1?l.nomes[0].replace(/\s+\S+$/,''):l.nomes[0];
+  const linha=l=>`<details class="dc-l ${l.tipo==='crédito'?'':'dc-pre'}" data-dcl="${esc(l.k)}" ${dcAberto===l.k?'open':''}><summary>
+    <span class="dc-n"><b>${esc(nomeDe(l))}</b><i>${l.tipo}</i></span><b class="dc-v">${brl(l.total)}</b>
+    <span class="dc-bar"><u style="width:${Math.max(4,Math.round((l.total-base)/Math.max(.01,max-base)*100))}%"></u></span>
+    <small>US$ 1 = ${dcRate(l.total/dcBase)} · spread ${dcPct(l.s)} · ${l.i?'IOF '+dcPct(l.i):'sem IOF'}</small>
+    <small class="dc-d ${l.total===min?'pos':'neg'}">${l.total===min?'mais barato':'+ '+brl(l.total-min)}</small></summary>
+    <div class="dc-ed">${l.nomes.length>1?`<div class="m">Vale para: ${l.nomes.map(esc).join(', ')}.</div>`:''}<div class="m">${esc(l.obs)}</div>
+    <small>Spread</small><div class="pills seg">${l.op.map(v=>`<button type="button" data-dck="${esc(l.k)}" data-dcs="${v}" class="${v===l.s?'on':''}">${dcPct(v)}</button>`).join('')}<input data-dcv="${esc(l.k)}" inputmode="decimal" value="${String(l.s).replace('.',',')}" aria-label="Spread em %"></div>
+    ${l.k==='arq'?'':`<small>IOF</small><div class="pills seg">${[[DC_IOF,'Cobrado 3,5%'],[0,'Devolvido']].map(([v,n])=>`<button type="button" data-dck="${esc(l.k)}" data-dci="${v}" class="${v===l.i?'on':''}">${n}</button>`).join('')}</div>`}</div></details>`;
+  const contas=linhas.filter(l=>l.tipo==='pré-pago');
+  const saldos=V.moedas.filter(m=>m.moeda==='USD'), totUS=saldos.reduce((s,m)=>r2(s+m.saldo),0);
+  const outras=[100,500,1000];
+  main.innerHTML=`<div class="card dc-topo"><small>Dólar de referência · PTAX venda</small><b>${dcRate(usd)}</b><div class="m">${V.cotData?'Banco Central, '+esc(V.cotData.split(' · ')[0].replace('US$ ','')):'Valor informado por você.'}</div>
+    <div class="dc-atu"><button type="button" class="pri" id="dcAtu">Atualizar</button><label>ou digite<input id="dcUsd" inputmode="decimal" value="${String(usd).replace('.',',')}"></label></div></div>
+  <div class="card"><b>Quanto custa US$ ${dcBase.toLocaleString('pt-BR')}</b><div class="pills seg">${outras.map(v=>`<button type="button" data-dcb="${v}" class="${v===dcBase?'on':''}">US$ ${v.toLocaleString('pt-BR')}</button>`).join('')}<input id="dcBase" inputmode="numeric" value="${outras.includes(dcBase)?'':dcBase}" placeholder="outro" aria-label="Outro valor em dólar"></div>
+    <div class="m">Sem spread nem imposto seriam ${brl(base)}. Do mais barato ao mais caro. A barra mostra quanto vai de spread + IOF; toque numa linha para ajustar.</div>${linhas.map(linha).join('')||'<div class="m">Nenhum cartão cadastrado.</div>'}
+    ${linhas.length>1?`<div class="dc-res">Entre o mais barato e o mais caro: <b>${brl(max-min)}</b> a cada US$ ${dcBase.toLocaleString('pt-BR')}</div>`:''}</div>
+  ${contas.length?`<div class="card"><b>Conta corrente × conta investimento</b><div class="m">Quanto custa mandar US$ ${dcBase.toLocaleString('pt-BR')} para cada uma. O cartão gasta o saldo da conta corrente; a de investimento paga IOF menor.</div>
+    <table class="ev dc-t"><tr><th>Conta</th><th>Corrente</th><th>Investimento</th></tr>${contas.map(l=>`<tr><td>${esc(nomeDe(l))}</td><td>${nf(l.total)}<small>IOF ${dcPct(l.i)}</small></td><td>${nf(custo(l.s,l.ii))}<small>IOF ${dcPct(l.ii)}</small></td></tr>`).join('')}</table></div>`:''}
+  <div class="card"><b>Seu saldo em dólar</b><div class="m">Em reais pela PTAX acima, sem spread.</div><table class="ev dc-t"><tr><th>Onde</th><th>US$</th><th>R$</th></tr>${saldos.map(m=>`<tr><td>${esc(m.nome)}</td><td>${nf(m.saldo)}</td><td>${nf(r2(m.saldo*usd))}</td></tr>`).join('')}<tr class="dc-tot"><td>Total</td><td>${nf(totUS)}</td><td>${nf(r2(totUS*usd))}</td></tr></table><button type="button" data-v="viagem">Editar saldos</button></div>
+  <div class="card"><div class="m">Comparação com o mesmo dólar para todos. Na compra real cada empresa usa a cotação dela (as contas em dólar usam o dólar comercial do momento, que pode ser diferente da PTAX). Não considera pontos, milhas ou cashback. Spreads e IOF: informações públicas consultadas em 01/01/2027; confira no app de cada um.</div></div>`;
+  const salva=(k,muda)=>{V.taxas={...V.taxas,[k]:{...V.taxas?.[k],...muda}};dcAberto=k;gravarViagem();telaDolar()};
+  const pct=t=>{const v=num(String(t).replace('%',''));return Number.isFinite(v)&&v>=0&&v<30?v:null};
+  main.querySelectorAll('[data-dcl]').forEach(d=>d.ontoggle=()=>{if(d.open)dcAberto=d.dataset.dcl;else if(dcAberto===d.dataset.dcl)dcAberto=null});
+  main.querySelectorAll('[data-dcb]').forEach(b=>b.onclick=e=>{e.stopPropagation();dcBase=+b.dataset.dcb;telaDolar()});
+  $('#dcBase').onchange=e=>{const v=Math.round(num(e.target.value));dcBase=v>0?v:100;telaDolar()};
+  main.querySelectorAll('[data-dcs]').forEach(b=>b.onclick=e=>{e.stopPropagation();salva(b.dataset.dck,{s:+b.dataset.dcs})});
+  main.querySelectorAll('[data-dci]').forEach(b=>b.onclick=e=>{e.stopPropagation();salva(b.dataset.dck,{i:+b.dataset.dci})});
+  main.querySelectorAll('[data-dcv]').forEach(i=>i.onchange=()=>{const v=pct(i.value);v===null?telaDolar():salva(i.dataset.dcv,{s:v})});
+  $('#dcUsd').onchange=e=>{const v=num(e.target.value);if(v>0){V.cot.USD=r2(v);V.ptax=v;delete V.cotData;gravarViagem()}telaDolar()};
+  $('#dcAtu').onclick=e=>{e.stopPropagation();atualizarCotacoes(e.currentTarget)};
+  if(!dcBuscou){dcBuscou=true;atualizarCotacoes(null,true)}
 }
 function movMoeda(m){
   dlg.innerHTML=`<form id="f" autocomplete="off"><div class="topo"><h2>${esc(m.nome)}</h2><button type="button" data-no>✕</button></div><div class="m">Saldo: ${SIM[m.moeda]} ${nf(m.saldo)}</div>
@@ -3420,7 +3492,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/irpf'),d=>{S.irpf=d.data();if($('#menu').childElementCount)montaMenu();if(view==='irpf'&&!dlg.open)telaIrpf()},erro),
         F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
         F.onSnapshot(ref('meta/aposent'),d=>{if(d.metadata.hasPendingWrites)return;S.apos=d.data();atualizaAp()},erro),
-        F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem()},erro),
+        F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem();if(view==='dolar'&&!dlg.open&&!main.contains(document.activeElement?.closest('input')))telaDolar()},erro),
         F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();atualizaAp();if(view==='fgts')telaFgts()},erro),
         F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};atualizaAp();if(view==='invest'&&!dlg.open)telaInvest()},erro),
         F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{const antes=S.servidor;S.servidor||=!q.metadata.fromCache;if(got.l&&antes===S.servidor&&!q.docChanges().length)return;S.lanc=q.docs.map(d=>d.data());pronto('l')},erro)];
