@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.147';
+const VERSAO='1.148';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1012,10 +1012,11 @@ function rdCarteira(){
   const gov=l.filter(o=>/tesouro|^tes |^td |renda ?\+/i.test(o.x.nome)).reduce((s,o)=>s+o.v,0);
   return{t,por,vence,gov,ano:y};
 }
-// ponteiro de 0 a 1
-function rdGauge(p,val,rot,det){
-  p=Math.max(0,Math.min(1,p)); const a=Math.PI*(1-p), x=60+38*Math.cos(a), y=58-38*Math.sin(a);
-  return `<button type="button" class="rd-g" data-rad="${det}"><svg viewBox="0 0 120 66" aria-hidden="true"><path d="M12 58A48 48 0 0 1 36 16.4" stroke="#17744b"/><path d="M36 16.4A48 48 0 0 1 84 16.4" stroke="#d6a93b"/><path d="M84 16.4A48 48 0 0 1 108 58" stroke="#c0392b"/><line x1="60" y1="58" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/><circle cx="60" cy="58" r="4"/></svg><b>${val}</b><small>${rot}</small></button>`;
+// ponteiro de 0 a 1; verde é sempre bom para o seu dinheiro, vermelho é ruim
+function rdGauge(p,val,rot,det,altoBom){
+  p=Math.max(0,Math.min(1,p)); const a=Math.PI*(1-p), x=60+38*Math.cos(a), y=58-38*Math.sin(a), z=p<1/3?0:p<2/3?1:2;
+  const cor=['#17744b','#d6a93b','#c0392b'], c=altoBom?[...cor].reverse():cor, selo=(altoBom?['Fraco','Razoável','Bom']:['Bom','Atenção','Ruim'])[z];
+  return `<button type="button" class="rd-g" data-rad="${det}"><svg viewBox="0 0 120 66" aria-hidden="true"><path d="M12 58A48 48 0 0 1 36 16.4" stroke="${c[0]}"/><path d="M36 16.4A48 48 0 0 1 84 16.4" stroke="${c[1]}"/><path d="M84 16.4A48 48 0 0 1 108 58" stroke="${c[2]}"/><line x1="60" y1="58" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/><circle cx="60" cy="58" r="4"/></svg><b>${val}</b><small>${rot}</small><span class="rd-selo" style="background:${c[z]};color:${c[z]==='#d6a93b'?'#222':'#fff'}">${selo}</span></button>`;
 }
 // cada sinal puxa para um lado; os pesos são um critério meu
 const rdForcas=()=>{const real=((1+RD.selic/100)/(1+RD.ipca/100)-1)*100, queda=RD.selic-RD.focus[2029];
@@ -1067,15 +1068,15 @@ function telaRadar(){
     ['🧾','Mudança de imposto',2,'<p>Desde 1º/1/2027, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os antigos seguem isentos até o vencimento.</p><p>Regras podem mudar de novo.</p>']];
   $('#iv').innerHTML=`<div class="rd">
   <div class="card"><div class="rd-t"><b>Termômetro</b><small>${RD.vivo?'Selic e Focus atualizados agora':'dados de '+RD.data}</small></div><div class="rd-gs">
-    ${rdGauge(real/10,rdP(real,1),'Ganho real da Selic','real')}${rdGauge((RD.ip-RD.min)/(RD.max-RD.min),rdP(RD.ip),'IPCA+ vs. história','hist')}
-    ${rdGauge((RD.selic-RD.focus[2029])/6,'−'+(RD.selic-RD.focus[2029]).toLocaleString('pt-BR'),'Queda prevista da Selic','queda')}${rdGauge(.78,'Alto','Risco nas contas públicas','fiscal')}</div></div>
+    ${rdGauge(real/10,rdP(real,1),'Ganho real da Selic','real',true)}${rdGauge((RD.ip-RD.min)/(RD.max-RD.min),rdP(RD.ip),'IPCA+ vs. história','hist',true)}
+    ${rdGauge((RD.selic-RD.focus[2029])/6,'−'+(RD.selic-RD.focus[2029]).toLocaleString('pt-BR'),'Queda prevista da Selic','queda')}${rdGauge(.78,'Alto','Risco nas contas públicas','fiscal')}</div><div class="rd-legc"><span><i style="background:#17744b"></i>bom para o seu dinheiro</span><span><i style="background:#d6a93b"></i>no meio</span><span><i style="background:#c0392b"></i>ruim</span></div></div>
   <div class="card"><div class="rd-t"><b>Cabo de força</b><small>toque para ver o porquê</small></div>
     <div class="rd-cabo"><span>🛟 Ficar na Selic</span><span>Travar taxa 🔒</span></div>
     <button type="button" class="rd-corda" data-rad="cabo"><i style="width:${fs/(fs+ft)*100}%"></i><b style="left:${fs/(fs+ft)*100}%">🪢</b></button>
     <div class="rd-lados">${['s','t'].map(l=>`<div class="${l}">${F.map((f,i)=>f[0]===l?`<button type="button" data-rad="f${i}">${f[2]}<em>${'●'.repeat(f[1])}</em></button>`:'').join('')}</div>`).join('')}</div>
     <div class="rd-v">${Math.abs(fs-ft)<=1?'⚖️ Disputa equilibrada: os sinais não apontam um lado claro.':fs>ft?'Hoje os sinais puxam um pouco mais para a Selic.':'Hoje os sinais puxam um pouco mais para travar taxa.'}</div></div>
-  <div class="card"><div class="rd-t"><b>Riscos no radar</b><small>força de 1 a 5</small></div>
-    ${RD_R.map((r,i)=>`<button type="button" class="rd-risco" data-rad="r${i}"><span>${r[0]} ${r[1]}</span><i class="rd-forca">${[1,2,3,4,5].map(n=>`<i class="${n<=r[2]?'on n'+n:''}"></i>`).join('')}</i></button>`).join('')}</div>
+  <div class="card"><div class="rd-t"><b>Riscos no radar</b><small>mais vermelho = pior</small></div>
+    ${RD_R.map((r,i)=>`<button type="button" class="rd-risco" data-rad="r${i}"><span>${r[0]} ${r[1]}</span><i class="rd-forca l${r[2]}">${[1,2,3,4,5].map(n=>`<i class="${n<=r[2]?'on':''}"></i>`).join('')}</i></button>`).join('')}</div>
   <div class="card"><div class="rd-t"><b>Juro médio esperado</b><button type="button" class="rd-q" data-rad="di">detalhes</button></div>
     ${RD.di.map(([r,v],i)=>`<div class="rd-par"><small>até o ${r}</small><div><i style="width:${v/15*100}%"></i><span>Mercado ${rdP(v,1)}</span></div><div class="e"><i style="width:${prev[i]/15*100}%"></i><span>Economistas ≈ ${rdP(prev[i],1)}</span></div></div>`).join('')}</div>
   <div class="card"><div class="rd-t"><b>Corrida de R$ 100 mil</b><button type="button" class="rd-q" data-rad="sim">detalhes</button></div>
@@ -1099,7 +1100,7 @@ function telaRadar(){
     const D={
       real:['Ganho real da Selic',`<p>${F[0][3]}</p><p>É antes do IR. A escala do ponteiro vai de 0 a 10%.</p>`],
       hist:['IPCA+ vs. história',`<p>${F[3][3]}</p><p>O ponteiro mostra onde a taxa de hoje está entre a mínima e a máxima.</p>`],
-      queda:['Queda prevista da Selic',`<p>${F[4][3]}</p><p>Previsões de juros erram com frequência. Use como direção, não como promessa.</p>`],
+      queda:['Queda prevista da Selic',`<p>${F[4][3]}</p><p>Previsões de juros erram com frequência. Use como direção, não como promessa.</p><p>A cor olha para quem está na Selic, porque a renda diminui. Para quem trava a taxa antes, a queda joga a favor.</p>`],
       fiscal:['Risco nas contas públicas',`<p>${F[2][3]}</p><p>A classificação "Alto" é uma leitura minha, não um índice oficial.</p>`],
       cabo:['Cabo de força',`<p>Cada sinal de mercado puxa para um lado, com força de 1 a 3. O nó mostra o resultado: ${fs} contra ${ft}.</p><p>A força muda conforme os números (ex.: ganho real da Selic, tamanho da queda prevista). Os pesos são um critério meu. O cabo olha só o mercado; o que vale para a sua carteira está nos alertas logo abaixo.</p>`],
       di:['Mercado x economistas',`<p><b>Mercado</b>: juros futuros (DI da B3), a taxa média que investidores aceitam hoje para cada prazo.</p><p><b>Economistas</b>: média aproximada que calculei a partir da Selic prevista no Focus. Ele vai até 2029; para 2030 supus a continuação da queda.</p><p>Quando o mercado está acima, travar paga mais do que seria esperado. A diferença é o preço do risco.</p>`],
