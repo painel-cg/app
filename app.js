@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.154';
+const VERSAO='1.155';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -1794,6 +1794,7 @@ function miTaxa(k){
 const miClube=k=>{const t=miTaxa(k);return t?t.mes/miP(k).clube.pts*1000:null};
 // média paga nos últimos 12 meses: clube, compras e o que veio transferido (ao preço da origem)
 function miMedia(k,semTransf){
+  if(miP(k).preco>0)return {v:miP(k).preco,manual:true,extras:0};
   const t=miTaxa(k), corte=(+hojeIso().slice(0,4)-1)+hojeIso().slice(4);
   let custo=t?t.mes*12:0, pts=t?miP(k).clube.pts*12:0, extras=0;
   for(const m of miMovs()){
@@ -1830,23 +1831,29 @@ function miInformar(c){
     miGrava(n=>n.movs.push({id:'mi'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:0,prog:k,tipo:'compra',pts,custo,data:c.data,ref:c.ref,obs:c.desc}),MI_PROG[k].nome+': compra incluída');
   });
 }
-// média de tudo que foi pago (clubes e compras) nos últimos 12 meses
-function miGeral(){
-  const corte=(+hojeIso().slice(0,4)-1)+hojeIso().slice(4);
-  let custo=0, pts=0;
-  for(const k in MI_PROG){const t=miTaxa(k);if(t){custo+=t.mes*12;pts+=miP(k).clube.pts*12}}
-  for(const m of miMovs())if(m.tipo==='compra'&&m.data>corte&&m.custo>0){custo+=m.custo;pts+=m.pts}
-  return pts?custo/pts*1000:null;
-}
+const miLinhaPreco=(k,rotulo,m)=>`<button type="button" class="mi-r mi-ed" data-mia="preco" data-mik="${k}"><span>${rotulo}</span><b>${m?brl(m.v):'informar'} ✎</b></button>`;
+// média dos saldos: cada programa pesa pelo que tem guardado
 function miResumo(){
-  const g=miGeral(); if(!g)return '';
-  let valor=0;
-  const linhas=Object.keys(MI_PROG).map(k=>{const m=miMedia(k),s=miSaldo(k);if(!m)return '';if(s)valor+=s.s*m.v/1000;
-    return `<div class="mi-r"><span>${MI_PROG[k].nome}</span><b>${brl(m.v)}</b></div>`}).join('');
+  let valor=0, pts=0, linhas='';
+  for(const k in MI_PROG){
+    const m=miMedia(k), s=miSaldo(k); if(!m)continue;
+    if(s&&s.s>0){valor+=s.s*m.v/1000;pts+=s.s}
+    linhas+=miLinhaPreco(k,MI_PROG[k].nome,m);
+  }
+  if(!linhas)return '';
   const falta=miDasDespesas().length;
-  return `<div class="card mi-g"><small>Preço médio do milheiro</small><b>${brl(g)}</b><div class="m">O que você pagou em clubes e compras nos últimos 12 meses.</div>${linhas}
-    ${valor?`<div class="mi-r"><span>Seus saldos, por esse custo</span><b>≈ ${brl(valor)}</b></div>`:''}
-    ${falta?`<div class="m">${falta>1?'Faltam '+falta+' compras':'Falta 1 compra'} do orçamento, logo abaixo. A média muda quando entrar.</div>`:''}</div>`;
+  return `<div class="card mi-g">${pts?`<small>Preço médio do milheiro</small><b>${brl(valor/pts*1000)}</b><div class="m">Média dos seus saldos. Toque num programa para ajustar o valor.</div>`:''}${linhas}
+    ${pts?`<div class="mi-r"><span>Seus saldos, por esse custo</span><b>≈ ${brl(valor)}</b></div>`:''}
+    ${falta?`<div class="m">${falta>1?'Faltam '+falta+' compras':'Falta 1 compra'} do orçamento, logo abaixo.</div>`:''}</div>`;
+}
+function miPreco(k){
+  const p=miP(k), v0=p.preco;
+  delete p.preco; const auto=miMedia(k); if(v0)p.preco=v0;
+  miDlg(MI_PROG[k].nome,`<label>Valor do milheiro (R$)</label><input name="v" data-din inputmode="numeric" placeholder="0,00" value="${p.preco?nf(p.preco):''}">
+    <div class="m">Fica valendo até você mudar.${auto?' Em branco, o portal calcula pelos clubes e compras: '+brl(auto.v)+'.':''}</div>`,f=>{
+    const v=r2(num(f.elements.v.value)||0);
+    miGrava(n=>{const x=n.p[k]??={};if(v>0)x.preco=v;else delete x.preco},MI_PROG[k].nome+(v>0?': '+brl(v)+' o milheiro':': valor calculado'));
+  });
 }
 function miPendentes(){
   const l=miDasDespesas(); if(!l.length)return '';
@@ -1875,8 +1882,8 @@ function miCartao(k){
   if(c.pts&&c.dia){const prox=miCreditos(hojeIso(),(+hojeIso().slice(0,4)+1)+hojeIso().slice(4),c.dia)[0];linhas.push(L('Próximo crédito',miDia(prox)+' · +'+miPts(c.pts)))}
   if(t)linhas.push(L('Clube'+(c.nome?' '+esc(c.nome):''),esc(t.txt)));
   else if(c.pts)linhas.push(L('Clube'+(c.nome?' '+esc(c.nome):''),'informe o preço','neg'));
-  if(med)linhas.push(L('Preço médio do milheiro',brl(med.v)));
-  if(milh&&med&&med.extras)linhas.push(L('Só pelo clube',brl(milh)));
+  linhas.push(miLinhaPreco(k,'Preço médio do milheiro',med));
+  if(milh&&med&&(med.extras||med.manual&&Math.abs(milh-med.v)>=.01))linhas.push(L('Pelo preço do clube hoje',brl(milh)));
   if(med&&s&&s.s>0)linhas.push(L('Esse saldo a esse preço','≈ '+brl(s.s*med.v/1000)));
   if(c.renova)linhas.push(L('Renovação',miDiaAno(c.renova)));
   if(p.vence?.pts)linhas.push(L('Vencem'+(p.vence.data?' em '+miDiaAno(p.vence.data):''),miPts(p.vence.pts),'neg'));
@@ -1892,13 +1899,13 @@ function miCartao(k){
     <div class="mi-b"><button type="button" data-mia="saldo" data-mik="${k}">Saldo</button><button type="button" data-mia="mov" data-mik="${k}">Lançar</button><button type="button" data-mia="clube" data-mik="${k}">Ajustar</button></div></div>`;
 }
 function miComparar(){
-  const a=miClube('latam'), l=miMedia('livelo',true);
+  const meu=miP('latam').preco>0, a=meu?miP('latam').preco:miClube('latam'), l=miMedia('livelo',true);
   if(!a||!l)return '';
   const b=miBonus??(miP('latam').clube?.bonusTransf||0), via=l.v/(1+b/100), max=Math.max(a,via), corte=Math.round((l.v/a-1)*100);
   const barra=(n,v,cor)=>`<div class="mi-r"><span>${n}</span><b class="${v<=Math.min(a,via)?'pos':''}">${brl(v)}</b></div><div class="mi-bar"><u style="width:${Math.round(v/max*100)}%;background:${cor}"></u></div>`;
-  return `<div class="card"><b>Milheiro LATAM: clube ou Livelo?</b><div class="m">Bônus da transferência (toque para testar uma promoção):</div>
+  return `<div class="card"><b>Milheiro LATAM: direto ou via Livelo?</b><div class="m">Bônus da transferência (toque para testar uma promoção):</div>
     <div class="pills seg">${[0,25,80,100].map(v=>`<button type="button" data-mib="${v}" class="${v===b?'on':''}">${v}%</button>`).join('')}<input id="miB" inputmode="numeric" value="${b}" aria-label="outro bônus em %"></div>
-    ${barra('Clube LATAM',a,MI_PROG.latam.cor)}${barra('Livelo (seu preço) com '+b+'%',via,MI_PROG.livelo.cor)}
+    ${barra(meu?'LATAM (seu valor)':'Clube LATAM',a,MI_PROG.latam.cor)}${barra('Livelo transferida com '+b+'%',via,MI_PROG.livelo.cor)}
     <div class="mi-res">${corte>0?`A transferência só sai mais barata com bônus acima de <b>${corte}%</b>.`:'A Livelo sai mais barata mesmo sem bônus.'}</div></div>`;
 }
 function telaMilhas(){
@@ -1911,7 +1918,7 @@ function telaMilhas(){
   ${movs.length?`<div class="card"><b>Últimos lançamentos</b>${movs.map(m=>`<div class="mi-m"><span>${miDia(m.data)} ${esc(desc(m))}${m.obs?'<small>'+esc(m.obs)+'</small>':''}</span><b class="${m.tipo==='saida'?'neg':''}">${m.tipo==='saida'?'−':m.tipo==='transf'?'':'+'}${miPts(m.pts)}${m.custo?'<small>'+brl(m.custo)+'</small>':''}</b><button type="button" data-mix="${m.id}" aria-label="Excluir">✕</button></div>`).join('')}</div>`:''}
   <div class="card"><div class="m">O portal não entra nos programas: soma os créditos do clube ao saldo informado. Confira no app de vez em quando e toque em Saldo.</div></div>
   <input type="file" id="miArq" accept=".json" hidden>`;
-  main.querySelectorAll('[data-mia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mik;({saldo:miEditaSaldo,mov:miLancar,clube:miAjustar,imp:()=>$('#miArq').click()})[b.dataset.mia](k)});
+  main.querySelectorAll('[data-mia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mik;({preco:miPreco,saldo:miEditaSaldo,mov:miLancar,clube:miAjustar,imp:()=>$('#miArq').click()})[b.dataset.mia](k)});
   main.querySelectorAll('[data-mib]').forEach(b=>b.onclick=e=>{e.stopPropagation();miBonus=+b.dataset.mib;telaMilhas()});
   if($('#miB'))$('#miB').onchange=e=>{miBonus=Math.min(300,miInt(e.target.value));telaMilhas()};
   $('#miArq').onchange=e=>importar(e.target.files[0]);
