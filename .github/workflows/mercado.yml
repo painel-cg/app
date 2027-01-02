@@ -1,9 +1,9 @@
 name: mercado
-# Atualiza os dados públicos de mercado em dias úteis e grava no branch "dados".
+# Atualiza os dados públicos de mercado e as promoções de milhas e grava no branch "dados".
 on:
   schedule:
-    - cron: '17 14 * * 1-5'   # 11h17 em Brasília
-    - cron: '17 22 * * 1-5'   # 19h17 em Brasília
+    - cron: '17 14 * * *'   # 11h17 em Brasília
+    - cron: '17 22 * * *'   # 19h17 em Brasília
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,14 +19,16 @@ jobs:
       - name: Buscar e publicar
         run: |
           set -e
-          cp .github/mercado.py /tmp/mercado.py
+          cp .github/mercado.py .github/promos.py /tmp/
           git config user.name painel
           git config user.email painel@users.noreply.github.com
           echo '{}' > /tmp/anterior.json
+          echo '{}' > /tmp/anterior-promos.json
           if git ls-remote --exit-code --heads origin dados >/dev/null; then
             git fetch -q --depth=1 origin dados
             git checkout -q -B dados FETCH_HEAD
             cp mercado.json /tmp/anterior.json
+            if [ -f promos.json ]; then cp promos.json /tmp/anterior-promos.json; fi
           else
             git checkout -q --orphan dados
             git rm -rfq .
@@ -34,5 +36,6 @@ jobs:
           python3 -I /tmp/mercado.py /tmp/mercado.json /tmp/anterior.json
           cp /tmp/mercado.json mercado.json
           git add mercado.json
+          if python3 -I /tmp/promos.py /tmp/promos.json /tmp/anterior-promos.json; then cp /tmp/promos.json promos.json; git add promos.json; fi
           git commit -qm "dados $(date -u +%F)"
           git push -q origin dados
