@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.156';
+const VERSAO='1.157';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -976,6 +976,9 @@ function telaInvest(){
 const RD={data:'30/12/2026',selic:13.75,ipca:5.38,ipcaAno:'2027',focus:{2027:12.75,2028:11,2029:10.5},
   di:[['fim de 2027',13.36],['fim de 2028',13.19],['fim de 2030',13.36]], pre:13.35, ip:7.35, renda:7.28, dataT:'30/12/2026', sem:7.35, media:6.15, min:1.74, max:10.89, vivo:false};
 let rdSc='queda', rdH=2, rdBuscou='';
+// data e hora de uma busca feita fora do portal
+const quando=d=>new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(', ',' às ');
+const rdIso=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):d||'';
 // arquivo público gerado em dias úteis pela rotina do repositório
 const MERCADO='https://raw.githubusercontent.com/painel-cg/app/dados/mercado.json';
 const RD_SC={queda:{n:'Juros caem',e:'📉',s:[13.25,11.9,10.75,10.25,10],i:[5.4,4.1,4,3.8,3.8],pre:11,ip:6,t:'O que o mercado de economistas (Focus) espera: Selic perto de 10,5% em 2029 e inflação voltando para 4%.'},
@@ -1107,6 +1110,7 @@ function telaRadar(){
     ['🌎','Exterior e câmbio',3,'<p>Guerras, juros nos EUA e crises lá fora costumam subir o dólar e as taxas daqui de uma vez.</p><p>A força 3 é uma leitura minha.</p>'],
     ['🧾','Mudança de imposto',2,'<p>Desde 1º/1/2027, LCI, LCA, CRI e CRA novos pagam 5% de IR. Os antigos seguem isentos até o vencimento.</p><p>Regras podem mudar de novo.</p>']];
   $('#iv').innerHTML=`<div class="rd">
+  <div class="card rd-atu"><b>🕒 ${RD.em?'Atualizado em '+quando(RD.em):'Dados guardados de '+RD.data}</b><div class="m">Focus de ${rdIso(RD.focusData)||RD.data} · títulos do Tesouro de ${RD.dataT}.<br>Fixos, sem atualização automática: juros futuros (${RD.data}) e textos de risco (01/01/2027).</div></div>
   ${rdAltCard()}
   <div class="card"><div class="rd-t"><b>Termômetro</b><small>${RD.vivo?'Selic e Focus em dia · Tesouro de '+RD.dataT.slice(0,5):'dados de '+RD.data}</small></div><div class="rd-gs">
     ${rdGauge(real/10,rdP(real,1),'Ganho real da Selic','real',true)}${rdGauge((RD.ip-RD.min)/(RD.max-RD.min),rdP(RD.ip),'IPCA+ vs. história','hist',true)}
@@ -1160,18 +1164,19 @@ async function rdAtualiza(){
   const hoje=new Date().toDateString(); if(rdBuscou===hoje)return; rdBuscou=hoje;
   let mudou=false;
   const j=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return r.json()};
-  const focus=async(ind,ano)=>{const d=await j(`https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=1&$orderby=Data%20desc&$format=json&$select=Mediana&$filter=Indicador%20eq%20'${ind}'%20and%20DataReferencia%20eq%20'${ano}'%20and%20baseCalculo%20eq%200`);const v=+d.value[0].Mediana;if(!(v>0))throw 0;return v};
+  const focus=async(ind,ano)=>{const d=await j(`https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=1&$orderby=Data%20desc&$format=json&$select=Mediana,Data&$filter=Indicador%20eq%20'${ind}'%20and%20DataReferencia%20eq%20'${ano}'%20and%20baseCalculo%20eq%200`);const v=+d.value[0].Mediana;if(!(v>0))throw 0;if(d.value[0].Data>(RD.focusData||''))RD.focusData=d.value[0].Data;return v};
   try{
     const m=await j(MERCADO+'?d='+Date.now()), t=m.tesouro||{}, f=m.focus||{};
     for(const [k,c] of [['pre','pre2029'],['ip','ipca2032'],['sem','sem2037']])if(t[c]>0){RD[k]=t[c];mudou=true}
     if(mudou&&t.data)RD.dataT=t.data;
-    if(m.selic?.v>0&&f.ipca>0){Object.assign(RD,{selic:m.selic.v,ipca:f.ipca,vivo:true});RD.focus={2027:f[2027],2028:f[2028],2029:f[2029]};mudou=true}
+    if(m.selic?.v>0&&f.ipca>0){Object.assign(RD,{selic:m.selic.v,ipca:f.ipca,vivo:true});RD.focus={2027:f[2027],2028:f[2028],2029:f[2029]};RD.focusData=f.data;mudou=true}
+    if(mudou&&m.gerado)RD.em=Math.max(RD.em||0,Date.parse(m.gerado)||0);
   }catch{}
   try{
     const y=2027; // as projeções mostradas são destes anos
     const [s,ip,a,b,c]=await Promise.all([j('https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json').then(d=>+d[0].valor),focus('IPCA',y),focus('Selic',y),focus('Selic',y+1),focus('Selic',y+2)]);
     if(!(s>0))throw 0;
-    Object.assign(RD,{selic:s,ipca:ip,ipcaAno:String(y),vivo:true}); RD.focus={2027:a,2028:b,2029:c}; mudou=true;
+    Object.assign(RD,{selic:s,ipca:ip,ipcaAno:String(y),vivo:true}); RD.focus={2027:a,2028:b,2029:c}; RD.em=Date.now(); mudou=true;
   }catch{}
   if(!mudou){rdBuscou='';return}
   rdCenarios();
@@ -1645,7 +1650,7 @@ function telaViagem(){
     <label><span>${SIM[m.moeda]}</span><input data-saldo="${m.id}" data-din inputmode="numeric" value="${nf(m.saldo)}" aria-label="Saldo de ${esc(m.nome)}"></label><small>${brl(emBrl(m))}</small></div>`;
   main.innerHTML=`<div class="kpis">${kpi('Reserva de viagem',inteiro(emInv+emMoe),'investimentos + moedas')}${kpi('Em investimentos',inteiro(emInv),apl.length+' aplicações')}${kpi('Em moedas',inteiro(emMoe),'US$ '+nf(porMoe('USD'))+' · € '+nf(porMoe('EUR')))}${kpi('Fim de 2027',inteiro(ac),'aportes '+inteiro(tg)+' · retiradas '+inteiro(tr),ac<0?'neg':'pos')}</div>
   <div class="card"><b>Saldo em moedas</b><div class="m">Edite o valor direto no quadro. Em ⋯ você lança uma entrada ou gasto e vê o histórico.</div>${['USD','EUR'].map(c=>`<h4>${c==='USD'?'Dólar':'Euro'} · ${SIM[c]} ${nf(porMoe(c))}</h4><div class="moedas">${V.moedas.filter(m=>m.moeda===c).map(pill).join('')}</div>`).join('')}
-  <form id="fc" class="cot" autocomplete="off"><label>Cotação US$<input name="USD" inputmode="decimal" value="${nf(V.cot.USD)}"></label><label>Cotação €<input name="EUR" inputmode="decimal" value="${nf(V.cot.EUR)}"></label></form><button type="button" class="pri" id="vcot">Atualizar cotações</button><div class="m">${V.cotData?'Banco Central, venda: '+esc(V.cotData):'Cotações informadas na planilha ou por você.'}</div></div>
+  <form id="fc" class="cot" autocomplete="off"><label>Cotação US$<input name="USD" inputmode="decimal" value="${nf(V.cot.USD)}"></label><label>Cotação €<input name="EUR" inputmode="decimal" value="${nf(V.cot.EUR)}"></label></form><button type="button" class="pri" id="vcot">Atualizar cotações</button><div class="m">${cotTexto(V,V.cotData)}</div></div>
   <div class="card"><b>Investimentos reservados para viagem</b><div class="moedas">${apl.map(x=>`<button type="button" class="aplv" data-via="${x.id}"><span>${esc(x.nome)}</span><b>${inteiro(saldoEm(x,k))}</b><small>${esc(x.inst)} · ${emInv?Math.round(saldoEm(x,k)/emInv*100):0}%</small></button>`).join('')||'<div class="m">Nenhum marcado.</div>'}</div><button type="button" id="vesc">Escolher aplicações</button></div>
   <div class="card"><b>Plano de 2027</b>${neg?`<div class="m neg">⚠ A reserva fica negativa em ${neg.n}.</div>`:''}<table class="ev plano"><tr><th>Mês</th><th>Aporte</th><th>Retirada</th><th>Reserva</th></tr>${meses.map(m=>`<tr class="${m.travado?'travado':''}"><td>${m.n.slice(0,3)}${m.travado?' 🔒':''}</td><td class="pos">${m.g?nf(m.g):'—'}</td><td>${m.travado?(m.d?nf(m.d):'—'):`<input data-ret="${m.m}" class="${m.mudou?'mudou':''}" data-din inputmode="numeric" value="${nf(m.d)}" aria-label="Retirada de ${m.n}" title="${m.mudou?'Previsto na planilha: '+nf(m.prev):'Previsto na planilha'}">`}</td><td class="${m.ac<0?'neg':''}"><b>${m.ac===null?'—':inteiro(m.ac)}</b></td></tr>`).join('')}<tr class="tot"><td>Ano</td><td class="pos">${nf(tg)}</td><td>${nf(tr)}</td><td><b>${inteiro(ac)}</b></td></tr></table>
   <div class="m">Aporte: linhas Poup VIAGEM da planilha. Retirada: gastos da categoria Viagens, que você pode alterar (campo apagado volta ao previsto). Quando o mês vira, ele trava no que está na planilha. A reserva parte do saldo de hoje e não soma rendimento.</div></div>`;
@@ -1659,7 +1664,7 @@ function telaViagem(){
     if(v===null||v===prev)delete ret[chave];else ret[chave]=v; V.ret=ret;redesenha(true)});
   main.querySelectorAll('[data-moe]').forEach(b=>b.onclick=e=>{e.stopPropagation();movMoeda(V.moedas.find(m=>m.id===b.dataset.moe))});
   main.querySelectorAll('[data-via]').forEach(b=>b.onclick=e=>{e.stopPropagation();detalhe(ativos().find(x=>x.id===b.dataset.via))});
-  const f=$('#fc'); f.onsubmit=e=>e.preventDefault(); f.onchange=()=>{for(const c of ['USD','EUR']){const v=num(f.elements[c].value);if(v>0&&v!==V.cot[c]){V.cot[c]=v;delete V.cotData}} gravarViagem();telaViagem()};
+  const f=$('#fc'); f.onsubmit=e=>e.preventDefault(); f.onchange=()=>{for(const c of ['USD','EUR']){const v=num(f.elements[c].value);if(v>0&&v!==V.cot[c]){V.cot[c]=v;delete V.cotData;V.cotEm=new Date().toISOString()}} gravarViagem();telaViagem()};
   $('#vcot').onclick=e=>{e.stopPropagation();atualizarCotacoes(e.currentTarget)};
   $('#vesc').onclick=e=>{e.stopPropagation();escolherViagem()};
 }
@@ -1670,12 +1675,15 @@ async function atualizarCotacoes(botao,calado){
     const [usd,eur]=await Promise.all([1,21619].map(async s=>{
       const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${s}/dados/ultimos/1?formato=json`,{signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw 0; const [d]=await r.json(), v=+d.valor; if(!(v>0))throw 0; return{v,data:d.data}}));
-    const antes={...S.viagem.cot}, antesData=S.viagem.cotData, antesPtax=S.viagem.ptax;
+    const antes={...S.viagem.cot}, antesData=S.viagem.cotData, antesPtax=S.viagem.ptax, antesEm=S.viagem.cotEm;
     const cot={USD:r2(usd.v),EUR:r2(eur.v)}, data=usd.data===eur.data?usd.data:'US$ '+usd.data+' · € '+eur.data;
-    if(calado&&cot.USD===antes.USD&&cot.EUR===antes.EUR&&data===antesData&&antesPtax===usd.v)return;
-    S.viagem.cot=cot; S.viagem.cotData=data; S.viagem.ptax=usd.v;
+    if(calado&&cot.USD===antes.USD&&cot.EUR===antes.EUR&&data===antesData&&antesPtax===usd.v){
+      // mesmo valor: só anota que foi conferido hoje
+      if(new Date(antesEm||0).toDateString()!==new Date().toDateString()){S.viagem.cotEm=new Date().toISOString();gravarViagem();if(view==='dolar')telaDolar()}
+      return}
+    S.viagem.cot=cot; S.viagem.cotData=data; S.viagem.ptax=usd.v; S.viagem.cotEm=new Date().toISOString();
     gravarViagem();if(view==='viagem')telaViagem();if(view==='dolar')telaDolar();
-    if(!calado)aviso('US$ '+nf(cot.USD)+' · € '+nf(cot.EUR),()=>{S.viagem.cot=antes;S.viagem.cotData=antesData;if(antesPtax)S.viagem.ptax=antesPtax;else delete S.viagem.ptax;gravarViagem();view==='dolar'?telaDolar():telaViagem()});
+    if(!calado)aviso('US$ '+nf(cot.USD)+' · € '+nf(cot.EUR),()=>{S.viagem.cot=antes;S.viagem.cotData=antesData;if(antesEm)S.viagem.cotEm=antesEm;else delete S.viagem.cotEm;if(antesPtax)S.viagem.ptax=antesPtax;else delete S.viagem.ptax;gravarViagem();view==='dolar'?telaDolar():telaViagem()});
   }catch{if(calado)return; if(botao){botao.disabled=false;botao.textContent='Atualizar cotações'}avisar('Não consegui buscar as cotações agora. Você pode digitar o valor no campo.')}
 }
 // ---------- dólar nos cartões e pré-pagos ----------
@@ -1727,10 +1735,10 @@ function telaDolar(){
   const contas=linhas.filter(l=>l.tipo==='pré-pago');
   const saldos=V.moedas.filter(m=>m.moeda==='USD'), totUS=saldos.reduce((s,m)=>r2(s+m.saldo),0);
   const outras=[100,500,1000];
-  main.innerHTML=`<div class="card dc-topo"><small>Dólar de referência · PTAX venda</small><b>${dcRate(usd)}</b><div class="m">${V.cotData?'Banco Central, '+esc(V.cotData.split(' · ')[0].replace('US$ ','')):'Valor informado por você.'}</div>
+  main.innerHTML=`<div class="card dc-topo"><small>Dólar de referência · PTAX venda</small><b>${dcRate(usd)}</b><div class="m">${cotTexto(V,V.cotData?.split(' · ')[0].replace('US$ ',''))}</div>
     <div class="dc-atu"><button type="button" class="pri" id="dcAtu">Atualizar</button><label>ou digite<input id="dcUsd" inputmode="decimal" value="${String(usd).replace('.',',')}"></label></div></div>
   <div class="card"><b>Quanto custa US$ ${dcBase.toLocaleString('pt-BR')}</b><div class="pills seg">${outras.map(v=>`<button type="button" data-dcb="${v}" class="${v===dcBase?'on':''}">US$ ${v.toLocaleString('pt-BR')}</button>`).join('')}<input id="dcBase" inputmode="numeric" value="${outras.includes(dcBase)?'':dcBase}" placeholder="outro" aria-label="Outro valor em dólar"></div>
-    <div class="m">Sem spread nem imposto seriam ${brl(base)}. Do mais barato ao mais caro. A barra mostra quanto vai de spread + IOF; toque numa linha para ajustar.</div>${linhas.map(linha).join('')||'<div class="m">Nenhum cartão cadastrado.</div>'}
+    <div class="m">Sem spread nem imposto seriam ${brl(base)}. Do mais barato ao mais caro. A barra mostra quanto vai de spread + IOF; toque numa linha para ajustar. Spreads e IOF pesquisados em 01/01/2027.</div>${linhas.map(linha).join('')||'<div class="m">Nenhum cartão cadastrado.</div>'}
     ${linhas.length>1?`<div class="dc-res">Entre o mais barato e o mais caro: <b>${brl(max-min)}</b> a cada US$ ${dcBase.toLocaleString('pt-BR')}</div>`:''}</div>
   ${contas.length?`<div class="card"><b>Conta corrente × conta investimento</b><div class="m">Quanto custa mandar US$ ${dcBase.toLocaleString('pt-BR')} para cada uma. O cartão gasta o saldo da conta corrente; a de investimento paga IOF menor.</div>
     <table class="ev dc-t"><tr><th>Conta</th><th>Corrente</th><th>Investimento</th></tr>${contas.map(l=>`<tr><td>${esc(nomeDe(l))}</td><td>${nf(l.total)}<small>IOF ${dcPct(l.i)}</small></td><td>${nf(custo(l.s,l.ii))}<small>IOF ${dcPct(l.ii)}</small></td></tr>`).join('')}</table></div>`:''}
@@ -1744,7 +1752,7 @@ function telaDolar(){
   main.querySelectorAll('[data-dcs]').forEach(b=>b.onclick=e=>{e.stopPropagation();salva(b.dataset.dck,{s:+b.dataset.dcs})});
   main.querySelectorAll('[data-dci]').forEach(b=>b.onclick=e=>{e.stopPropagation();salva(b.dataset.dck,{i:+b.dataset.dci})});
   main.querySelectorAll('[data-dcv]').forEach(i=>i.onchange=()=>{const v=pct(i.value);v===null?telaDolar():salva(i.dataset.dcv,{s:v})});
-  $('#dcUsd').onchange=e=>{const v=num(e.target.value);if(v>0){V.cot.USD=r2(v);V.ptax=v;delete V.cotData;gravarViagem()}telaDolar()};
+  $('#dcUsd').onchange=e=>{const v=num(e.target.value);if(v>0){V.cot.USD=r2(v);V.ptax=v;delete V.cotData;V.cotEm=new Date().toISOString();gravarViagem()}telaDolar()};
   $('#dcAtu').onclick=e=>{e.stopPropagation();atualizarCotacoes(e.currentTarget)};
   if(dcBuscou!==new Date().toDateString()){dcBuscou=new Date().toDateString();atualizarCotacoes(null,true)}
 }
@@ -1909,6 +1917,7 @@ function miGrava(muda,texto){
   muda(novo);S.mi=novo;gravarMi();dlg.open&&dlg.close();telaMilhas();
   if(texto)aviso(texto,()=>{S.mi=JSON.parse(antes);gravarMi();telaMilhas()});
 }
+const cotTexto=(V,data)=>(V.cotData?'Banco Central, venda de '+esc(data):'Valor informado por você')+(V.cotEm?' · '+(V.cotData?'buscado':'digitado')+' em '+quando(V.cotEm):'')+'.';
 const PROMOS='https://raw.githubusercontent.com/painel-cg/app/dados/promos.json';
 let promos=null, promosDia='', promoProg='', promoTipo='pontos', promoTodas=false;
 const PROMO_TIPO={transf:'Transferência',compra:'Compra',clube:'Clube',resgate:'Passagem'};
@@ -1931,8 +1940,8 @@ function miPromos(){
   if(!promos)return `<div class="card"><b>Promoções</b><div class="m">Buscando...</div></div>`;
   const l=promos.itens.filter(i=>/^https:\/\//.test(i.u)&&(promoTipo==='resgate')===(i.tipo==='resgate')&&(!promoProg||i.progs.includes(promoProg)));
   const vis=promoTodas?l:l.slice(0,6), botoes=(lista,sel,attr)=>`<div class="pills seg">${lista.map(([k,n])=>`<button type="button" ${attr}="${k}" class="${k===sel?'on':''}">${n}</button>`).join('')}</div>`;
-  const quando=promos.gerado?new Date(promos.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-  return `<div class="card"><b>Promoções</b><div class="m">Notícias de sites de milhas${quando?', buscadas em '+quando:''}. Confira as regras no link.</div>
+  const buscadas=promos.gerado?quando(promos.gerado):'';
+  return `<div class="card"><b>Promoções</b><div class="m">Notícias de sites de milhas${buscadas?', buscadas em '+buscadas:''}. Confira as regras no link.</div>
     ${botoes([['pontos','Pontos e bônus'],['resgate','Passagens']],promoTipo,'data-pmt')}${botoes([['','Todos'],...Object.entries(MI_PROG).map(([k,p])=>[k,p.nome])],promoProg,'data-pmp')}
     ${promos.falhou?'<div class="m neg">Não consegui buscar agora.</div>':''}
     ${vis.map(i=>`<a class="mi-p" href="${esc(i.u)}" target="_blank" rel="noopener noreferrer"><span>${i.progs.filter(k=>MI_PROG[k]).map(k=>`<i style="--k:${MI_PROG[k].cor}">${MI_PROG[k].nome}</i>`).join('')}<i>${PROMO_TIPO[i.tipo]||''}${i.bonus?' até '+(+i.bonus)+'%':''}</i></span><b>${esc(i.t)}</b>${miAvalia(i)}<small>${esc(i.f)} · ${esc(new Date(i.d).toLocaleDateString('pt-BR').slice(0,5))}</small></a>`).join('')||'<div class="m">Nada nos últimos 15 dias para esse filtro.</div>'}
@@ -2488,7 +2497,7 @@ function calcTest(){
   return{bens,total,meacao,H,Hp,Hc,linhas,falta,conjV,pais:pais.length,filhos:filhos.length,legitima:Object.values(R).reduce((a,b)=>a+b,0)};
 }
 // IPCA acumulado desde o mês do corte (Banco Central, série 433), buscado a cada entrada na tela
-let ipcaFalhou=false;
+let ipcaFalhou=false, ipcaEm=0;
 async function atualizaIpca(){
   const c=S.test; if(!c?.corte)return;
   try{
@@ -2496,7 +2505,7 @@ async function atualizaIpca(){
     const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/${m}/${a}`,{signal:AbortSignal.timeout(10000)});
     const l=await r.json(), fator=l.reduce((f,x)=>f*(1+Number(x.valor)/100),1);
     if(!l.length||!Number.isFinite(fator))throw 0;
-    const ipca=Math.round((fator-1)*10000)/100, ate=l.at(-1).data.slice(3); ipcaFalhou=false;
+    const ipca=Math.round((fator-1)*10000)/100, ate=l.at(-1).data.slice(3); ipcaFalhou=false; ipcaEm=Date.now();
     if(S.test.ipca!==ipca||S.test.ipcaAte!==ate){S.test.ipca=ipca;S.test.ipcaAte=ate;gravarTest()}
   }catch{ipcaFalhou=true}
   if(!dlg.open&&!main.contains(document.activeElement?.closest?.('input'))){if(view==='testcfg')telaTestCfg();else if(view==='testfim')telaTestFim()}
@@ -2520,7 +2529,7 @@ function telaTestCfg(){
   const conjN=esc(tcurto(c.pessoas.find(p=>p.papel==='conjuge').id));
   const faixa=(r,i,sem,duas)=>{const g=Object.keys(r.pct), v=r[chave(sem)]||r.pct;return `${duas?`<div class="tsit">${sem?`Se ${conjN} faltar`:`Com ${conjN} viva`}</div>`:''}<input type="range" min="0" max="100" step="1" value="${v[g[0]]}" data-tr="${i}" data-sem="${sem?1:0}"><div class="tpc">${g.map(x=>`<span>${esc(tgrupo(x).nome)} <b data-tl="${i}-${sem?1:0}-${x}">${v[x]}%</b></span>`).join('')}</div><div id="tlei-${i}-${sem?1:0}">${leiRegra(r,i,sem)}</div>`};
   const bem=b=>{const auto=valorAuto(b), v=c.valores?.[b.id];return `<div class="tbem"><b>${esc(b.nome)}</b><label class="merc"><span>${v==null&&auto?'do portal':'valor'}</span><i>R$</i><input data-tv="${b.id}" data-din inputmode="numeric" value="${valorBem(b)?nf(valorBem(b)):''}" placeholder="0,00"></label>
-    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" data-din inputmode="numeric" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}`:'Atualizando…'}</div></div>`
+    ${b.fonte==='inv'?`<label class="merc"><span>saldo em ${c.corte.split('-').reverse().join('/')}</span><i>R$</i><input data-tc="saldoCorte" data-din inputmode="numeric" value="${saldoCorte()?nf(saldoCorte()):''}" placeholder="0,00"></label><div class="tipca">Inflação desde então (IPCA): <b>${(c.ipca||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</b><div class="m">${ipcaFalhou?'Não consegui atualizar agora. Usando o último valor.':c.ipcaAte?`Banco Central, até ${c.ipcaAte}${ipcaEm?' · consultado em '+quando(ipcaEm):''}`:'Atualizando…'}</div></div>`
     :`<div class="pills seg">${pill(`data-tb="${b.id}" data-v="0"`,!b.comum,'Só meu')}${pill(`data-tb="${b.id}" data-v="1"`,b.comum,'Do casal')}</div><div class="m">Quem fica, por ordem (toque para pôr em 1º)</div><div class="pills seg rolar">${b.ordem.map((g,i)=>pill(`data-to="${b.id}" data-g="${g}"`,i===0,(i+1)+'º '+esc(tgrupo(g).nome))).join('')}</div>`}</div>`};
   main.innerHTML=`${irTest('testfim','Ver o texto final →')}<div class="card"><b>Os grupos</b>${c.grupos.map(g=>`<div class="tgr"><b>${esc(g.nome)}</b>${g.camadas.map((k,i)=>`<div>${i?'<small>na falta, </small>':''}${k.m.map(id=>esc(tnome(id))).join(' e ')}</div>`).join('')}${g.camadas.some(k=>k.m.length>1)?'<small>dividem em partes iguais; se faltar um, o outro fica com tudo</small>':''}</div>`).join('')}</div>
   <div id="tres">${resultadoTest()}</div>
