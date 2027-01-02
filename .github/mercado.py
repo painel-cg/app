@@ -37,6 +37,9 @@ def tesouro():
         if d == ultimo:
             achados.append(l)
     saida = {'data': ultimo.strftime('%d/%m/%Y')}
+    # curva dos prefixados (dias úteis até o vencimento, taxa): reserva para a curva da Anbima
+    saida['curva'] = sorted([(dia(l['Data Vencimento']) - ultimo).days * 252 // 365, float(l['Taxa Compra Manha'].replace(',', '.'))]
+                            for l in achados if l['Tipo Titulo'] == 'Tesouro Prefixado' and dia(l['Data Vencimento']) > ultimo)
     for chave, (tipo, ano) in TITULOS.items():
         for l in achados:
             if l['Tipo Titulo'] == tipo and l['Data Vencimento'].endswith(ano):
