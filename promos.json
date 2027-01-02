@@ -1,5 +1,5 @@
 {
- "gerado": "2027-01-02T18:15+00:00",
+ "gerado": "2027-01-02T18:25+00:00",
  "itens": [
   {
    "t": "Classe Executiva para Joanesburgo a partir de 220 mil milhas Smiles + taxas",
@@ -374,9 +374,9 @@
   "bônus transferência Livelo when:14d: 8",
   "bônus transferência \"Latam Pass\" when:14d: 9",
   "bônus transferência Smiles when:14d: 12",
-  "compra de pontos Livelo desconto when:14d: 15",
+  "compra de pontos Livelo desconto when:14d: 16",
   "compra de milhas \"Latam Pass\" desconto when:14d: 19",
-  "compra de milhas Smiles desconto when:14d: 19"
+  "compra de milhas Smiles desconto when:14d: 18"
  ],
  "erros": []
 }
