@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.160';
+const VERSAO='1.161';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -97,7 +97,7 @@ const CORES={'Condomínio':'#8e44ad','Moradia':'#2f6fd6','Carro e transporte':'#
 const cor=c=>S.cfg.categorias.find(k=>k.nome===c)?.cor||CORES[c]||'#a0a0a0';
 const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Prestação de contas'};
 // um grupo por ano com lançamentos; anos encerrados ficam recolhidos
-const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['viagem','Viagem'],['dolar','Dólar nos cartões'],['milhas','Milhas'],['irpf','IRPF'],['fgts','FGTS'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
+const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos'],['apos','Aposentadoria']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['viagem','Viagem'],['dolar','Dólar nos cartões'],['milhas','Milhas'],['irpf','IRPF'],['fgts','FGTS']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
 const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;if(m[2]==='fechar')return view==='fechar'&&fecharDe===+m[1];return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
@@ -211,7 +211,7 @@ function abrirAno(y,k){
   view=k;menu(false);render();
 }
 function botaoVai(){
-  const b=$('#vai'), d={viagem:['dolar','💵 Dólar nos cartões'],dolar:['viagem','✈️ Viagem']}[view];
+  const b=$('#vai'), d={viagem:['dolar','💵 Dólar nos cartões'],dolar:['viagem','✈️ Viagem'],invest:['apos','🎯 Aposentadoria'],apos:['invest','📈 Investimentos']}[view];
   b.hidden=!d; document.body.classList.toggle('comvai',!!d);
   if(d){b.textContent=d[1];b.onclick=e=>{e.stopPropagation();abrirPagina(d[0]);scrollTo(0,0)}}
 }
