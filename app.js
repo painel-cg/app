@@ -1,6 +1,6 @@
 // Cole aqui a configuração do seu projeto Firebase (ou informe na primeira tela do portal)
 // subir este número a cada novidade publicada
-const VERSAO='1.152';
+const VERSAO='1.153';
 document.querySelector('#versao').textContent='v'+VERSAO;
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBE4BsMvOz-qwlNnRGCS8Hb77z-q7toGl8",authDomain:"controle-gastos-45324.firebaseapp.com",projectId:"controle-gastos-45324",storageBucket:"controle-gastos-45324.firebasestorage.app",messagingSenderId:"576106035279",appId:"1:576106035279:web:05fc01df7e6c94d617923a"};
 
@@ -97,7 +97,7 @@ const CORES={'Condomínio':'#8e44ad','Moradia':'#2f6fd6','Carro e transporte':'#
 const cor=c=>S.cfg.categorias.find(k=>k.nome===c)?.cor||CORES[c]||'#a0a0a0';
 const PAGINAS={plan:'Planilha anual',ano:'Resumo',cat:'Categorias',prest:'Prestação de contas'};
 // um grupo por ano com lançamentos; anos encerrados ficam recolhidos
-const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['dolar','Dólar nos cartões'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
+const MENU_GERAL=[[null,[['pat','Patrimônio'],['invest','Investimentos']]],['Salário',[['salario','Evolução'],['racional','Racional']]],[null,[['fgts','FGTS'],['viagem','Viagem'],['dolar','Dólar nos cartões'],['milhas','Milhas'],['irpf','IRPF'],['apos','Aposentadoria']]],['Despesas Mínimas',[['mincfg','Configuração'],['minfim','Final']]],['Testamento',[['testcfg','Configuração'],['testfim','Final']]],[null,[['config','Ajustes']]]];
 let antigosAbertos=false;
 const anoDaTela=k=>k==='plan'?anoP:anoSel??anoPadrao();
 const menuAtivo=k=>{const m=k.match(/^(\d{4})-(.+)$/);if(!m)return view===k;if(m[2]==='fechar')return view==='fechar'&&fecharDe===+m[1];return m[2]==='gerar'?view==='gerar'&&gerDe===+m[1]:view===m[2]&&anoDaTela(m[2])===+m[1]};
@@ -120,7 +120,7 @@ function htmlMenu(){
   return topo+(2026<hoje?'':g2026)+atuais.map(grupo).join('')+(antigos?`<details class="antigos" ${antigosAbertos?'open':''}><summary>Anos anteriores</summary>${antigos}</details>`:'')
     +geral(MENU_GERAL.slice(0,-1))+(proximos.length?'<hr>'+proximos.map(grupo).join(''):'')+geral(MENU_GERAL.slice(-1));
 }
-const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',dolar:'Dólar nos cartões',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',fechar:'Fechar ano '+fecharDe,config:'Ajustes'})[v];
+const nomePagina=v=>({...PAGINAS,pat:'Patrimônio',invest:'Investimentos',salario:'Salário evolução',racional:'Salário racional',fgts:'FGTS',viagem:'Viagem',dolar:'Dólar nos cartões',milhas:'Milhas',irpf:'IRPF',gerar:'Gerar próximo ano',testcfg:'Testamento · Configuração',testfim:'Testamento · Final',mincfg:'Despesas Mínimas · Configuração',minfim:'Despesas Mínimas · Final',apos:'Aposentadoria',fechar:'Fechar ano '+fecharDe,config:'Ajustes'})[v];
 // atalhos dos meses no cabeçalho
 let posicionou=false;
 function mesesTopo(){
@@ -240,7 +240,7 @@ function render(){
   montaMenu();
   $('#titulo').textContent=nomePagina(view)+(view==='plan'?' '+anoP:''); document.title='Controle de Gastos '+anoP;
   $('#atual').innerHTML=`<button class="ed" data-aj="1"><small>Saldo atual ✎ ajustar</small>${brl(soma(S.saldos))}</button>`;
-  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,dolar:telaDolar,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
+  const tela={plan:telaPlan,gerar:telaGerar,ano:telaAno,cat:telaCat,prest:telaPrest,pat:telaPat,invest:telaInvest,salario:telaSalario,racional:telaRac,fgts:telaFgts,viagem:telaViagem,dolar:telaDolar,milhas:telaMilhas,irpf:telaIrpf,testcfg:telaTestCfg,testfim:telaTestFim,mincfg:telaMinCfg,minfim:telaMinFim,apos:telaApos,fechar:telaFechar,config:telaConfig}[view]; document.body.classList.toggle('testfim',view==='testfim');
   $('#add').hidden=!['plan','ano','cat'].includes(view); $('#tf').hidden=view!=='plan'; $('#vpg').hidden=view!=='plan'; if(view!=='plan')$('#vpm')?.remove(); document.body.classList.toggle('larga',view==='plan'); document.body.classList.toggle('racional',view==='racional');
   avisoAno();
   // a planilha só é refeita quando algum dado, filtro ou o dia mudou
@@ -1748,6 +1748,196 @@ function telaDolar(){
   $('#dcAtu').onclick=e=>{e.stopPropagation();atualizarCotacoes(e.currentTarget)};
   if(dcBuscou!==new Date().toDateString()){dcBuscou=new Date().toDateString();atualizarCotacoes(null,true)}
 }
+// ---------- milhas ----------
+const MI_PROG={latam:{nome:'LATAM Pass',un:'milhas',cor:'#c8134f'},livelo:{nome:'Livelo',un:'pontos',cor:'#e6007e'},smiles:{nome:'Smiles',un:'milhas',cor:'#f07c1b'}};
+const MI_TIPOS=[['compra','Comprei'],['gratis','Ganhei'],['transf','Transferi'],['saida','Usei / venceu']];
+let miBonus=null;
+const miP=k=>S.mi?.p?.[k]||{};
+const miMovs=()=>S.mi?.movs||[];
+const miPts=v=>Math.round(v).toLocaleString('pt-BR');
+const miInt=v=>parseInt(String(v).replace(/\D/g,''),10)||0;
+const miDia=iso=>iso.slice(8,10)+'/'+iso.slice(5,7);
+const miDiaAno=iso=>miDia(iso)+'/'+iso.slice(0,4);
+const miChega=m=>Math.floor(m.pts*(1+(m.bonus||0)/100));
+const miDepois=(m,b)=>!b||m.data>b.data||(m.data===b.data&&m.ts>b.ts);
+function miCreditos(desde,ate,dia){
+  const r=[];let [a,m]=desde.split('-').map(Number);
+  for(let i=0;i<240;i++){
+    const iso=a+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(dia,new Date(a,m,0).getDate())).padStart(2,'0');
+    if(iso>ate)break; if(iso>desde)r.push(iso); if(++m>12){m=1;a++}
+  }
+  return r;
+}
+function miSaldo(k){
+  const p=miP(k), b=p.base, c=p.clube||{};
+  if(!b)return null;
+  const cred=c.pts&&c.dia?miCreditos(b.data,hojeIso(),c.dia):[];
+  let s=b.saldo+cred.length*(c.pts||0), movs=0;
+  for(const m of miMovs()){
+    if(!miDepois(m,b))continue;
+    if(m.prog===k){s+=m.tipo==='saida'||m.tipo==='transf'?-m.pts:m.pts;movs++}
+    if(m.tipo==='transf'&&m.para===k){s+=miChega(m);movs++}
+  }
+  return {s,cred:cred.length,movs};
+}
+// preço do clube: o valor informado ou, se em branco, o que está lançado nas despesas
+function miTaxa(k){
+  const c=miP(k).clube||{};
+  if(!c.pts)return null;
+  if(c.valor>0)return c.per==='anual'?{mes:c.valor/12,txt:brl(c.valor)+' por ano'}:{mes:c.valor,txt:brl(c.valor)+' por mês'};
+  const h=hojeIso(), a=+h.slice(0,4), mes=+h.slice(5,7), l=S.lanc.filter(x=>x.sub==='Clube de milhas'&&norm(x.desc).includes(k));
+  if(!l.length)return null;
+  const ano=l.some(x=>anoDe(x)===a)?a:Math.max(...l.map(anoDe)), doAno=l.filter(x=>anoDe(x)===ano), doMes=doAno.filter(x=>x.mes===mes);
+  const v=(doMes.length?doMes:doAno.slice(0,1)).reduce((t,x)=>t+Math.abs(x.valor),0);
+  return v?{mes:v,txt:brl(v)+' por mês, das suas despesas'}:null;
+}
+const miClube=k=>{const t=miTaxa(k);return t?t.mes/miP(k).clube.pts*1000:null};
+// média paga nos últimos 12 meses: clube, compras e o que veio transferido (ao preço da origem)
+function miMedia(k,semTransf){
+  const t=miTaxa(k), corte=(+hojeIso().slice(0,4)-1)+hojeIso().slice(4);
+  let custo=t?t.mes*12:0, pts=t?miP(k).clube.pts*12:0, extras=0;
+  for(const m of miMovs()){
+    if(m.data<=corte)continue;
+    if(m.tipo==='compra'&&m.prog===k&&m.custo>0){custo+=m.custo;pts+=m.pts;extras++}
+    if(!semTransf&&m.tipo==='transf'&&m.para===k){const o=miMedia(m.prog,true);if(o){custo+=m.pts*o.v/1000;pts+=miChega(m);extras++}}
+  }
+  return pts?{v:custo/pts*1000,extras}:null;
+}
+function miQualif(k){
+  const p=miP(k), c=p.clube||{}, q=p.qualif, ano=hojeIso().slice(0,4), ini=ano+'-01-01';
+  const vale=q&&q.data>=ini, desde=vale?q.data:(+ano-1)+'-12-31';
+  let v=vale?q.pts:0;
+  if(c.qualif&&c.dia)v+=miCreditos(desde,hojeIso(),c.dia).length*c.qualif;
+  for(const m of miMovs())if(m.prog===k&&m.qualif&&m.data>=ini&&(!vale||miDepois(m,q)))v+=m.qualif;
+  const fim=v+(c.qualif&&c.dia?miCreditos(hojeIso(),ano+'-12-31',c.dia).length*c.qualif:0);
+  return {v,fim,meta:p.meta||0,ano};
+}
+const gravarMi=()=>gravar([['set','meta/milhas',JSON.parse(JSON.stringify(S.mi))]]);
+function miGrava(muda,texto){
+  const antes=JSON.stringify(S.mi||{p:{},movs:[]}), novo=JSON.parse(antes);
+  novo.p??={};novo.movs??=[];muda(novo);S.mi=novo;gravarMi();dlg.open&&dlg.close();telaMilhas();
+  if(texto)aviso(texto,()=>{S.mi=JSON.parse(antes);gravarMi();telaMilhas()});
+}
+function miCartao(k){
+  const P=MI_PROG[k], p=miP(k), c=p.clube||{}, s=miSaldo(k), t=miTaxa(k), milh=miClube(k), med=miMedia(k);
+  const selo=p.status?`<i>${esc(p.status)}${p.statusAte?' até '+MES[+p.statusAte.slice(5,7)-1].slice(0,3).toLowerCase()+'/'+p.statusAte.slice(2,4):''}</i>`:'';
+  const L=(a,b,cls='')=>`<div class="mi-r"><span>${a}</span><b class="${cls}">${b}</b></div>`;
+  const linhas=[];
+  if(c.pts&&c.dia){const prox=miCreditos(hojeIso(),(+hojeIso().slice(0,4)+1)+hojeIso().slice(4),c.dia)[0];linhas.push(L('Próximo crédito',miDia(prox)+' · +'+miPts(c.pts)))}
+  if(t)linhas.push(L('Clube'+(c.nome?' '+esc(c.nome):''),esc(t.txt)));
+  else if(c.pts)linhas.push(L('Clube'+(c.nome?' '+esc(c.nome):''),'informe o preço','neg'));
+  if(milh)linhas.push(L('Milheiro no clube',brl(milh)));
+  if(med&&(med.extras||!milh))linhas.push(L('Média paga em 12 meses',brl(med.v)));
+  if(med&&s&&s.s>0)linhas.push(L('Esse saldo a esse preço','≈ '+brl(s.s*med.v/1000)));
+  if(c.renova)linhas.push(L('Renovação',miDiaAno(c.renova)));
+  if(p.vence?.pts)linhas.push(L('Vencem'+(p.vence.data?' em '+miDiaAno(p.vence.data):''),miPts(p.vence.pts),'neg'));
+  let q='';
+  if(p.meta){const x=miQualif(k), pc=v=>Math.min(100,Math.round(v/x.meta*100)), falta=Math.max(0,x.meta-x.fim);
+    q=`<div class="mi-q"><div class="mi-r"><span>Qualificáveis ${x.ano}</span><b>${miPts(x.v)} de ${miPts(x.meta)}</b></div><div class="mi-bar"><u class="mi-prev" style="width:${pc(x.fim)}%"></u><u style="width:${pc(x.v)}%"></u></div>
+      <div class="m">${c.qualif?'Só com o clube: '+miPts(x.fim)+' até dezembro. ':''}${falta?'Faltam '+miPts(falta)+' por outros meios.':'Meta garantida.'}</div></div>`}
+  const aviso_=c.renova&&c.per==='anual'&&c.valor&&!S.lanc.some(x=>anoDe(x)===+c.renova.slice(0,4)&&x.mes===+c.renova.slice(5,7)&&Math.abs(Math.abs(x.valor)-c.valor)<1)
+    ?`<div class="m">A renovação de ${brl(c.valor)} não aparece nas despesas de ${MES[+c.renova.slice(5,7)-1].toLowerCase()}/${c.renova.slice(0,4)}.</div>`:'';
+  return `<div class="card mi-c" style="--k:${P.cor}"><div class="mi-top"><b>${P.nome}</b>${selo}</div>
+    ${s?`<div class="mi-s">${miPts(s.s)} <small>${P.un}</small></div><div class="m">${s.cred||s.movs?'Estimado: ':''}informado em ${miDia(p.base.data)}${s.cred?' + '+s.cred+(s.cred>1?' créditos':' crédito')+' do clube':''}${s.movs?' + lançamentos':''}.</div>`:'<div class="m">Saldo ainda não informado.</div>'}
+    ${linhas.join('')}${aviso_}${q}
+    <div class="mi-b"><button type="button" data-mia="saldo" data-mik="${k}">Saldo</button><button type="button" data-mia="mov" data-mik="${k}">Lançar</button><button type="button" data-mia="clube" data-mik="${k}">Ajustar</button></div></div>`;
+}
+function miComparar(){
+  const a=miClube('latam'), l=miMedia('livelo',true);
+  if(!a||!l)return '';
+  const b=miBonus??(miP('latam').clube?.bonusTransf||0), via=l.v/(1+b/100), max=Math.max(a,via), corte=Math.round((l.v/a-1)*100);
+  const barra=(n,v,cor)=>`<div class="mi-r"><span>${n}</span><b class="${v<=Math.min(a,via)?'pos':''}">${brl(v)}</b></div><div class="mi-bar"><u style="width:${Math.round(v/max*100)}%;background:${cor}"></u></div>`;
+  return `<div class="card"><b>Milheiro LATAM: clube ou Livelo?</b><div class="m">Bônus da transferência (toque para testar uma promoção):</div>
+    <div class="pills seg">${[0,25,80,100].map(v=>`<button type="button" data-mib="${v}" class="${v===b?'on':''}">${v}%</button>`).join('')}<input id="miB" inputmode="numeric" value="${b}" aria-label="outro bônus em %"></div>
+    ${barra('Clube LATAM',a,MI_PROG.latam.cor)}${barra('Livelo transferida com '+b+'%',via,MI_PROG.livelo.cor)}
+    <div class="mi-res">${corte>0?`A transferência só sai mais barata com bônus acima de <b>${corte}%</b>.`:'A Livelo sai mais barata mesmo sem bônus.'}</div></div>`;
+}
+function telaMilhas(){
+  const ks=Object.keys(MI_PROG), porAno=ks.reduce((t,k)=>t+(miTaxa(k)?.mes||0)*12,0);
+  const movs=miMovs().slice().sort((a,b)=>b.data.localeCompare(a.data)||b.ts-a.ts).slice(0,10);
+  const desc=m=>m.tipo==='transf'?`${MI_PROG[m.prog].nome} → ${MI_PROG[m.para].nome}${m.bonus?' (+'+m.bonus+'%)':''}`:MI_PROG[m.prog].nome+' · '+MI_TIPOS.find(x=>x[0]===m.tipo)[1].toLowerCase();
+  main.innerHTML=`${!S.mi?`<div class="card"><b>Comece por aqui</b><div class="m">Importe o arquivo de milhas ou toque em Saldo e Ajustar em cada programa.</div><div class="mi-b"><button type="button" class="pri" data-mia="imp">Importar arquivo</button></div></div>`:''}
+  ${ks.map(miCartao).join('')}${miComparar()}
+  ${porAno?`<div class="card"><div class="mi-r"><span>Clubes por ano</span><b>${brl(porAno)}</b></div></div>`:''}
+  ${movs.length?`<div class="card"><b>Últimos lançamentos</b>${movs.map(m=>`<div class="mi-m"><span>${miDia(m.data)} ${esc(desc(m))}${m.obs?'<small>'+esc(m.obs)+'</small>':''}</span><b class="${m.tipo==='saida'?'neg':''}">${m.tipo==='saida'?'−':m.tipo==='transf'?'':'+'}${miPts(m.pts)}${m.custo?'<small>'+brl(m.custo)+'</small>':''}</b><button type="button" data-mix="${m.id}" aria-label="Excluir">✕</button></div>`).join('')}</div>`:''}
+  <div class="card"><div class="m">O portal não entra nos programas: soma os créditos do clube ao saldo informado. Confira no app de vez em quando e toque em Saldo.</div></div>
+  <input type="file" id="miArq" accept=".json" hidden>`;
+  main.querySelectorAll('[data-mia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mik;({saldo:miEditaSaldo,mov:miLancar,clube:miAjustar,imp:()=>$('#miArq').click()})[b.dataset.mia](k)});
+  main.querySelectorAll('[data-mib]').forEach(b=>b.onclick=e=>{e.stopPropagation();miBonus=+b.dataset.mib;telaMilhas()});
+  if($('#miB'))$('#miB').onchange=e=>{miBonus=Math.min(300,miInt(e.target.value));telaMilhas()};
+  $('#miArq').onchange=e=>importar(e.target.files[0]);
+  main.querySelectorAll('[data-mix]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.mix;if(!await confirmar('Excluir este lançamento?'))return;miGrava(n=>{n.movs=n.movs.filter(x=>x.id!==id)},'Lançamento excluído')});
+}
+function miDlg(titulo,corpo,salvar){
+  dlg.innerHTML=`<form id="f" autocomplete="off"><div class="topo"><h2>${titulo}</h2><button type="button" data-no>✕</button></div>${corpo}<div class="acoes"><button type="button" class="pri">Salvar</button></div></form>`;
+  const f=$('#f'); f.onsubmit=e=>e.preventDefault();
+  dlg.querySelector('[data-no]').onclick=e=>{e.stopPropagation();dlg.close()};
+  dlg.querySelector('.pri').onclick=e=>{e.stopPropagation();salvar(f)};
+  if(!dlg.open)dlg.showModal(); dlg.scrollTop=0; return f;
+}
+function miEditaSaldo(k){
+  const s=miSaldo(k);
+  miDlg(MI_PROG[k].nome,`${s?`<div class="m">Saldo no portal: ${miPts(s.s)}</div>`:''}<label>Saldo que aparece no app hoje</label><input name="v" inputmode="numeric">`,f=>{
+    if(!/\d/.test(f.elements.v.value))return avisar('Informe o saldo.');
+    const v=miInt(f.elements.v.value);
+    miGrava(n=>{(n.p[k]??={}).base={saldo:v,data:hojeIso(),ts:Date.now()}},MI_PROG[k].nome+': '+miPts(v));
+  });
+}
+function miLancar(k){
+  const outros=Object.keys(MI_PROG).filter(x=>x!==k).map(x=>[x,MI_PROG[x].nome]);
+  const f=miDlg(MI_PROG[k].nome,`<label>O que aconteceu</label>${pills('tipo',MI_TIPOS,'compra')}
+    <label>Quantidade</label><input name="pts" inputmode="numeric">
+    <div data-so="compra"><label>Quanto paguei (total)</label><input name="custo" data-din inputmode="numeric" placeholder="0,00"></div>
+    <div data-so="transf"><label>Para onde</label>${pills('para',outros,outros[0][0])}<label>Bônus (%)</label><input name="bonus" inputmode="numeric" value="${k==='livelo'?miP('latam').clube?.bonusTransf||'':''}"></div>
+    ${miP(k).meta?`<div data-so="compra gratis"><label>Pontos qualificáveis (se ganhou)</label><input name="qualif" inputmode="numeric"></div>`:''}
+    <label>Data</label><input name="data" type="date" value="${hojeIso()}" max="${hojeIso()}">
+    <label>Observação</label><input name="obs">`,f=>{
+    const E=f.elements, tipo=E.tipo.value, pts=miInt(E.pts.value), data=E.data.value;
+    if(!pts)return avisar('Informe a quantidade.');
+    if(!data||data>hojeIso())return avisar('Informe uma data até hoje.');
+    const m={id:'mi'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),prog:k,tipo,pts,data};
+    if(E.obs.value.trim())m.obs=E.obs.value.trim();
+    if(tipo==='compra'){m.custo=num(E.custo.value)||0;if(!(m.custo>0))return avisar('Informe quanto pagou. Se não pagou, escolha "Ganhei".')}
+    if(tipo==='transf'){m.para=E.para.value;m.bonus=miInt(E.bonus.value)}
+    if((tipo==='compra'||tipo==='gratis')&&E.qualif&&miInt(E.qualif.value))m.qualif=miInt(E.qualif.value);
+    const s=miSaldo(k);
+    if((tipo==='saida'||tipo==='transf')&&s&&miDepois(m,miP(k).base)&&pts>s.s)return avisar('Passa do saldo ('+miPts(s.s)+'). Atualize o saldo antes.');
+    miGrava(n=>n.movs.push(m),MI_PROG[k].nome+': lançado');
+  });
+  const mostra=()=>f.querySelectorAll('[data-so]').forEach(d=>d.hidden=!d.dataset.so.split(' ').includes(f.elements.tipo.value));
+  f.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=mostra); mostra();
+}
+function miAjustar(k){
+  const p=miP(k), c=p.clube||{}, v=x=>x?String(x):'';
+  const I=(n,r,val,extra='inputmode="numeric"')=>`<label>${r}</label><input name="${n}" value="${esc(val)}" ${extra}>`;
+  miDlg(MI_PROG[k].nome,`${I('nome','Plano do clube',c.nome||'','')}${I('pts','Quanto o clube dá por mês',v(c.pts))}${I('dia','Dia do crédito',v(c.dia))}
+    <label>Preço do clube</label>${pills('per',[['mensal','Por mês'],['anual','Por ano']],c.per||'mensal')}<input name="valor" data-din inputmode="numeric" value="${c.valor?nf(c.valor):''}" placeholder="em branco: usa as despesas">
+    ${I('renova','Próxima renovação',c.renova||'','type="date"')}${I('bt','Bônus do clube nas transferências (%)',v(c.bonusTransf))}
+    ${I('status','Categoria',p.status||'','')}${I('ate','Categoria vale até',p.statusAte||'','type="month"')}
+    ${I('qualif','Qualificáveis que o clube dá por mês',v(c.qualif))}${I('meta','Meta de qualificáveis no ano',v(p.meta))}${I('qhoje','Qualificáveis hoje (para corrigir)',p.meta||c.qualif?String(miQualif(k).v):'')}
+    ${I('vpts','Pontos perto de vencer',v(p.vence?.pts))}${I('vdata','Vencem em',p.vence?.data||'','type="date"')}`,f=>{
+    const E=f.elements, t=n=>E[n].value.trim(), dia=miInt(t('dia'));
+    if(dia>31)return avisar('Dia do crédito de 1 a 31.');
+    if(miInt(t('pts'))&&!dia)return avisar('Informe o dia do crédito.');
+    const antes=p.meta||c.qualif?String(miQualif(k).v):'';
+    miGrava(n=>{
+      const x=n.p[k]??={}, saldo=miSaldo(k);
+      // mudar o clube não pode refazer os créditos já contados
+      if(saldo&&(miInt(t('pts'))!==(c.pts||0)||dia!==(c.dia||0)))x.base={saldo:saldo.s,data:hojeIso(),ts:Date.now()};
+      if(t('qhoje')!==antes||(antes&&(miInt(t('qualif'))!==(c.qualif||0)||dia!==(c.dia||0))))x.qualif={pts:miInt(t('qhoje')),data:hojeIso(),ts:Date.now()};
+      x.clube={nome:t('nome'),pts:miInt(t('pts')),dia,per:E.per.value,valor:num(t('valor'))||0,renova:t('renova'),bonusTransf:miInt(t('bt')),bonusAnual:c.bonusAnual||0,qualif:miInt(t('qualif'))};
+      x.status=t('status');x.statusAte=t('ate');x.meta=miInt(t('meta'));
+      x.vence={pts:miInt(t('vpts')),data:t('vdata')};
+    },MI_PROG[k].nome+': ajustado');
+  });
+}
+async function aplicarMilhas(d){
+  if(!d.p)return avisar('Arquivo de milhas sem dados.');
+  if(S.mi&&!await confirmar('Substituir os dados de milhas pelos do arquivo?'))return;
+  const p=JSON.parse(JSON.stringify(d.p)), ts=Date.now();
+  for(const x of Object.values(p)){if(x.base)x.base.ts??=ts;if(x.qualif)x.qualif.ts??=ts}
+  S.mi={p,movs:d.movs||[]};gravarMi();abrirPagina('milhas');avisar('Milhas importadas.');
+}
 function movMoeda(m){
   dlg.innerHTML=`<form id="f" autocomplete="off"><div class="topo"><h2>${esc(m.nome)}</h2><button type="button" data-no>✕</button></div><div class="m">Saldo: ${SIM[m.moeda]} ${nf(m.saldo)}</div>
   <label>O que fazer</label><select name="t"><option value="g">Gastei / saquei</option><option value="e">Entrou (comprei moeda)</option><option value="s">Corrigir saldo</option></select>
@@ -3165,19 +3355,19 @@ function telaConfig(){
   $('#nc').onclick=novo('Nome da conta',n=>S.cfg.contas.push({id:slug(n)+'-'+uid().slice(-3),nome:n}));
   $('#nk').onclick=novo('Nome da categoria',n=>S.cfg.categorias.push({nome:n,palavras:''}));
   $('#imp').onchange=e=>importar(e.target.files[0]);
-  $('#exp').onclick=()=>baixar('backup-gastos-'+new Date().toLocaleDateString('sv-SE')+'.json',JSON.stringify({versao:1,geradoEm:new Date().toISOString(),saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,apos:S.apos,...S.cfg,lanc:S.lanc}));
+  $('#exp').onclick=()=>baixar('backup-gastos-'+new Date().toLocaleDateString('sv-SE')+'.json',JSON.stringify({versao:1,geradoEm:new Date().toISOString(),saldos:S.saldos,inv:S.inv,sal:S.sal,fgts:S.fgts,viagem:S.viagem,irpf:S.irpf,testamento:S.test,rac:S.rac,pat:S.pat,apos:S.apos,milhas:S.mi,...S.cfg,lanc:S.lanc}));
   $('#csv').onclick=()=>baixar('gastos-2027.csv','\ufeffMês;Dia;Descrição;Categoria;Subcategoria;Meio;Conta;Parcela;Valor;Pago\n'+S.lanc.map(x=>[MES[x.mes-1]+'/'+anoDe(x),x.dia,x.desc,x.cat,x.sub,meio(x.meio)?.nome,nomeConta(x.conta),x.parcela,String(valorDe(x)).replace('.',','),x.pago?'sim':'não'].map(v=>{let s=String(v??'');if(/^[=+@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`}).join(';')).join('\n'));
   $('#sair').onclick=()=>db.sair();
 }
 function baixar(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
 async function importar(f){
-  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='minimas')return aplicarMinimas(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
+  if(!f)return; let d; try{d=JSON.parse(await f.text());if(d.tipo==='subcategorias')return classificar(d);if(d.tipo==='milhas')return aplicarMilhas(d);if(d.tipo==='testamento')return aplicarTestamento(d);if(d.tipo==='minimas')return aplicarMinimas(d);if(d.tipo==='patrimonio')return aplicarPatrimonio(d);if(d.tipo==='declaracoes')return aplicarDeclaracoes(d);if(!Array.isArray(d.lanc))throw 0}catch{return avisar('Arquivo inválido.')}
   const de=d.geradoEm?' (backup de '+new Date(d.geradoEm).toLocaleDateString('pt-BR')+')':'';
   if(S.lanc.length&&!await confirmar('Substituir TODOS os lançamentos, saldos, ajustes e demais dados pelos do arquivo'+de+'?'))return;
   // no arquivo, tudo que não é uma das áreas abaixo é configuração (inclui Despesas Mínimas e o que já foi gerado)
-  const {versao,tipo,geradoEm,config,lanc,saldos,inv,sal,fgts,viagem,irpf,testamento,rac,pat,apos,...cfg}=d;
+  const {versao,tipo,geradoEm,config,lanc,saldos,inv,sal,fgts,viagem,irpf,testamento,rac,pat,apos,milhas,...cfg}=d;
   cfg.aprendido=cfg.aprendido||{}; cfg.pessoas=cfg.pessoas||config?.pessoas||[];
-  const areas=[['saldos',saldos],['invest',inv],['aposent',apos],['salario',sal],['racional',rac],['patrimonio',pat],['fgts',fgts],['viagem',viagem],['irpf',irpf],['testamento',testamento]].filter(([,v])=>v);
+  const areas=[['saldos',saldos],['invest',inv],['aposent',apos],['salario',sal],['racional',rac],['patrimonio',pat],['fgts',fgts],['viagem',viagem],['irpf',irpf],['testamento',testamento],['milhas',milhas]].filter(([,v])=>v);
   const ids=new Set(lanc.map(x=>x.id));
   if(testamento)S.test=testamento; if(apos)S.apos=apos;
   await gravar([['set','meta/config',cfg],...areas.map(([k,v])=>['set','meta/'+k,v]),...S.lanc.filter(x=>!ids.has(x.id)).map(x=>['del','lanc/'+x.id]),...lanc.map(x=>['set','lanc/'+x.id,x])]);
@@ -3510,6 +3700,7 @@ async function firebase(cfg){
         F.onSnapshot(ref('meta/testamento'),d=>{const novo=d.data();if(d.metadata.hasPendingWrites)return;S.test=novo;if((view==='testcfg'||view==='testfim')&&!dlg.open&&!main.contains(document.activeElement?.closest?.('input')))render()},erro),
         F.onSnapshot(ref('meta/aposent'),d=>{if(d.metadata.hasPendingWrites)return;S.apos=d.data();atualizaAp()},erro),
         F.onSnapshot(ref('meta/viagem'),d=>{S.viagem=d.data();atualizaAp();if(view==='viagem'&&!dlg.open)telaViagem();if(view==='dolar'&&!dlg.open&&!main.contains(document.activeElement?.closest('input')))telaDolar()},erro),
+        F.onSnapshot(ref('meta/milhas'),d=>{S.mi=d.data();if(view==='milhas'&&!dlg.open)telaMilhas()},erro),
         F.onSnapshot(ref('meta/fgts'),d=>{S.fgts=d.data();atualizaAp();if(view==='fgts')telaFgts()},erro),
         F.onSnapshot(ref('meta/invest'),d=>{S.inv=d.data()||{ativos:[]};atualizaAp();if(view==='invest'&&!dlg.open)telaInvest()},erro),
         F.onSnapshot(F.collection(fs,base+'/lanc'),{includeMetadataChanges:true},q=>{const antes=S.servidor;S.servidor||=!q.metadata.fromCache;if(got.l&&antes===S.servidor&&!q.docChanges().length)return;S.lanc=q.docs.map(d=>d.data());pronto('l')},erro)];
